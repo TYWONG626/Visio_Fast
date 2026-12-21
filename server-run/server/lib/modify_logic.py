@@ -4284,12 +4284,10 @@ def apply_visio_edits(
         # Pristine pre-edit copy. If every change in this file fails the
         # post-save disk verification, the file is restored from this copy so
         # the shipped Vn folder never keeps a half-written drawing.
-        pre04 = path.with_name(path.name + ".pre04")
-        try:
-            shutil.copy2(path, pre04)
-        except OSError:
-            pre04 = None
-
+        # When the __OLD_ backup is written, that backup is the same pristine
+        # bytes, so the extra .pre04 copy is skipped.
+        pre04 = None
+        pre04_is_temp = False
         if inline_backup and str(path) not in backed_up:
             backup = path.with_name(f"{path.stem}__OLD_{stamp}{path.suffix}")
             if not backup.exists():
@@ -4297,6 +4295,15 @@ def apply_visio_edits(
             backed_up.add(str(path))
             notes.append(f"Backup: {backup}")
             events.append({"action": "backup", "file": str(path), "backup": str(backup)})
+            pre04 = backup
+        else:
+            pre04 = path.with_name(path.name + ".pre04")
+            pre04_is_temp = True
+            try:
+                shutil.copy2(path, pre04)
+            except OSError:
+                pre04 = None
+                pre04_is_temp = False
 
         events_before_file = len(events)
         try:
@@ -4305,7 +4312,7 @@ def apply_visio_edits(
             for row in rows:
                 failed_rows.append({**row, "skip_reason": f"Open failed: {exc}"})
             events.append({"action": "error", "file": str(path), "error": str(exc)})
-            if pre04 is not None:
+            if pre04 is not None and pre04_is_temp:
                 pre04.unlink(missing_ok=True)
             continue
 
@@ -4706,7 +4713,8 @@ def apply_visio_edits(
                     }
                 )
                 notes.append(f"Restored pristine copy (verify failed): {path}")
-            pre04.unlink(missing_ok=True)
+            if pre04_is_temp:
+                pre04.unlink(missing_ok=True)
 
     return modified_rows, failed_rows, notes, events
 
