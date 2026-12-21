@@ -1,0 +1,39 @@
+{
+  "schema": "source_manifest.v2",
+  "built_at": "2026-12-21T09:46:46",
+  "controller_day": "2026-12-18",
+  "primary_export_day": "2026-12-18",
+  "mixed_export_sources": true,
+  "export_dates": {
+    "DNAC": "2026-12-18",
+    "NCE": "2026-12-18",
+    "LLDP": "2026-10-23"
+  },
+  "DNAC": {
+    "path": "C:\\Users\\TW103041\\AppData\\Local\\Temp\\compare_c636a1fd27a7_bfmbg8f4\\data\\DNAC\\Devices-12-18-2026.csv",
+    "file_name": "Devices-12-18-2026.csv",
+    "export_date": "2026-12-18",
+    "parsed_from": "filename",
+    "file_mtime": "2026-12-21T09:46:44"
+  },
+  "NCE": {
+    "path": "C:\\Users\\TW103041\\AppData\\Local\\Temp\\compare_c636a1fd27a7_bfmbg8f4\\data\\NCE\\NCE_AP_with_LLDP-12-18-2026.xlsx",
+    "file_name": "NCE_AP_with_LLDP-12-18-2026.xlsx",
+    "export_date": "2026-12-18",
+    "export_time": "",
+    "parsed_from": "filename_mdy",
+    "file_mtime": "2026-12-21T09:46:44"
+  },
+  "LLDP": {
+    "path": "C:\\Users\\TW103041\\AppData\\Local\\Temp\\compare_c636a1fd27a7_bfmbg8f4\\data\\LLDP\\LLDP_job_217-10-23-2026.xlsx",
+    "file_name": "LLDP_job_217-10-23-2026.xlsx",
+    "job_id": 217,
+    "export_date": "2026-10-23",
+    "exported_at": "",
+    "json_path": "",
+    "collection_job_id": "",
+    "parsed_from": "filename",
+    "file_mtime": "2026-12-21T09:46:44"
+  },
+  "by_date_resolution_notes": []
+}
