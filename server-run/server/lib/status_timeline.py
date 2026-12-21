@@ -850,20 +850,20 @@ def load_report_records_from_xlsx(xlsx_path: Path) -> dict[str, dict]:
             {
                 "Catalog AP name": cell(row, "Catalog AP name"),
                 "MAC": cell(row, "MAC"),
-                "Trusted IP": cell(row, "Trusted IP") or cell(row, "IP"),
-                "IP": cell(row, "IP"),
+                "Trusted IP": cell(row, "Trusted IP") or cell(row, "IP after") or cell(row, "IP"),
+                "IP": cell(row, "IP") or cell(row, "IP after"),
                 "DNAC IP": cell(row, "DNAC IP"),
                 "NCE IP": cell(row, "NCE IP"),
                 "LLDP IP": cell(row, "LLDP IP"),
-                "Visio IP before": cell(row, "Visio IP before"),
-                "Visio IP after": cell(row, "Visio IP after"),
+                "Visio IP before": cell(row, "Visio IP before") or cell(row, "IP before"),
+                "Visio IP after": cell(row, "Visio IP after") or cell(row, "IP after"),
                 "Neighbor port": cell(row, "Neighbor port"),
                 "Controller status": cell(row, "Controller status"),
                 "Controller status conflict": cell(row, "Controller status conflict"),
                 "Visio name before": cell(row, "Visio name before"),
                 "Visio name after": cell(row, "Visio name after"),
-                "Interface port before": cell(row, "Interface port before"),
-                "Interface port after": cell(row, "Interface port after"),
+                "Interface port before": cell(row, "Interface port before") or cell(row, "Port before"),
+                "Interface port after": cell(row, "Interface port after") or cell(row, "Port after"),
             }
         )
     wb.close()
