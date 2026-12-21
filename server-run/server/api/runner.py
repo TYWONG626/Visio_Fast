@@ -114,9 +114,19 @@ def _iter_edited_visio(cdn_root: Path):
     """
     if not cdn_root.is_dir():
         return
-    for version in sorted(cdn_root.iterdir()):
-        if not version.is_dir():
-            continue
+    versions = [
+        version
+        for version in cdn_root.iterdir()
+        if version.is_dir()
+        and version.name.startswith("V")
+        and version.name[1:].isdigit()
+    ]
+    if not versions:
+        return
+    # One Apply writes one Vn folder. Zip only the newest version so a later
+    # Apply does not pack the same edited drawing twice.
+    latest = max(versions, key=lambda version: int(version.name[1:]))
+    for version in (latest,):
         for path in version.rglob("*.vsdx"):
             name = path.name
             if "__OLD_" in name:
@@ -148,15 +158,24 @@ def _zip_outputs(job: Job) -> Path:
     """
     out_zip = job.work_dir / "pipeline_results.zip"
     results = job.work_dir / "Results"
-    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(out_zip, "w") as zf:
         if results.is_dir():
             for path in results.rglob("*"):
                 if path.is_file():
-                    zf.write(path, path.relative_to(job.work_dir))
+                    zf.write(
+                        path,
+                        path.relative_to(job.work_dir),
+                        compress_type=zipfile.ZIP_DEFLATED,
+                    )
         if job.phase != "compare":
             cdn = job.work_dir / "work" / "CDN"
             for vsdx, rel in _iter_edited_visio(cdn):
-                zf.write(vsdx, Path("drawings") / rel)
+                # A .vsdx is already a zip package. Store the same bytes.
+                zf.write(
+                    vsdx,
+                    Path("drawings") / rel,
+                    compress_type=zipfile.ZIP_STORED,
+                )
     return out_zip
 
 
@@ -384,7 +403,18 @@ def start_apply_job(
     for s in (excludes or []):
         argv += ["--exclude", s]
 
-    _register(job)
+    with _JOBS_LOCK:
+        for existing in _JOBS.values():
+            if (
+                existing.phase == "apply"
+                and existing.parent_job_id == compare_job_id
+                and existing.status in ("queued", "running")
+            ):
+                raise ValueError(
+                    "An apply job is already running for this compare job. "
+                    "Wait until it finishes."
+                )
+        _JOBS[job.job_id] = job
     return _start(job, argv)
 
 
