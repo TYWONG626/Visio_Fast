@@ -1,0 +1,6 @@
+flowchart LR
+  IN["DNAC, NCE, LLDP, Visio"] --> PRE["Convert vsd and run prepare_inputs.py"]
+  PRE --> P1["POST /route/run-to-compare"]
+  P1 --> X["Review 03 Excel"]
+  X --> P2["POST /route/apply-edits"]
+  P2 --> OUT["Reports and edited vsdx"]

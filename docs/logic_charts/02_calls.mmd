@@ -1,0 +1,6 @@
+flowchart TD
+  A["POST /route/run-to-compare"] --> B["Wait until status is done"]
+  B --> C["Download and review 03 Excel"]
+  C --> D["POST /route/apply-edits"]
+  D --> E["Wait until status is done"]
+  E --> F["Download reports and edited vsdx"]

@@ -1,0 +1,13 @@
+flowchart LR
+  subgraph handled [Current set]
+    H1["Name, IP, and port in one stack"]
+    H2["Same texts in one box or one column"]
+  end
+  handled --> OK["02a builds one AP row and 03 pairs it"]
+
+  subgraph check [Review before apply]
+    M1["New site style unlike current campuses"]
+    M2["Name on the left, IP and port on the right, long arrow only"]
+  end
+  check --> BAD["IP or port can attach to the wrong AP"]
+  BAD --> REV["Check 03 before POST /route/apply-edits"]

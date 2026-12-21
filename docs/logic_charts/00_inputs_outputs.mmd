@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph raw [Client files]
+    D["DNAC export"]
+    N["NCE export"]
+    L["LLDP JSON"]
+    V["Visio drawings"]
+  end
+  raw --> PRE["prepare_inputs.py and visio zip"]
+  PRE --> UP["Upload dnac, nce, lldp Excel, visio"]
+  UP --> P1["POST /route/run-to-compare"]
+  P1 --> Z1["Five phase 1 files including 03"]
+  Z1 --> REV["Review 03 workbook"]
+  REV --> P2["POST /route/apply-edits"]
+  P2 --> Z2["04 and 05 reports plus edited .vsdx"]
