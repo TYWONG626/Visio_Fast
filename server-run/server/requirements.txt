@@ -1,0 +1,7 @@
+# FastAPI + Uvicorn for the HTTP API
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+# The pipeline itself needs these (already satisfied if you run the scripts):
+openpyxl>=3.1
+aspose-diagram-python>=26.9
