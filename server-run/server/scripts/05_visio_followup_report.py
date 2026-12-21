@@ -2037,12 +2037,34 @@ def _enrich_paired_all_aps_row_pointers(all_aps: list[dict]) -> None:
         return
     line_by_id = {id(row): idx + 2 for idx, row in enumerate(all_aps)}
     col = "Paired record — All APs row"
+    # Same pair test as the full scan. Index by catalog name and by each
+    # candidate IP so a row only checks the rows that can possibly pair.
+    by_name: dict[str, list[dict]] = defaultdict(list)
+    by_ip: dict[str, list[dict]] = defaultdict(list)
+    ips_by_id: dict[int, set[str]] = {}
+    for row in all_aps:
+        name = _s(row.get("Catalog AP name")).casefold()
+        if name:
+            by_name[name].append(row)
+        ips = _row_all_candidate_ips(row)
+        ips_by_id[id(row)] = ips
+        if name:
+            for ip in ips:
+                by_ip[ip].append(row)
     for row in all_aps:
         peers: dict[int, dict] = {}
-        for other in all_aps:
-            if not _rows_are_paired_catalog_records(row, other):
-                continue
-            peers[id(other)] = other
+        name = _s(row.get("Catalog AP name")).casefold()
+        if name:
+            candidates: dict[int, dict] = {}
+            for other in by_name.get(name, []):
+                candidates[id(other)] = other
+            for ip in ips_by_id[id(row)]:
+                for other in by_ip.get(ip, []):
+                    candidates[id(other)] = other
+            for other in candidates.values():
+                if not _rows_are_paired_catalog_records(row, other):
+                    continue
+                peers[id(other)] = other
         if not peers:
             row[col] = ""
             continue
