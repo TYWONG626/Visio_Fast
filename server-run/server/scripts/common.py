@@ -945,6 +945,12 @@ def assign_visio_ap_ips(
     prepared: list[tuple[dict, list[str], str]] = []
     owners: dict[tuple[str, str], set[str]] = {}
     for row in rows or []:
+        flags = str(row.get("visio_ip_flags") or "")
+        tier = str(row.get("ip_pair_tier") or "")
+        if tier == "page_review" or "page_review" in flags.casefold():
+            row["visio_ip"] = ""
+            row["visio_ip_read"] = "none"
+            continue
         if str(row.get("visio_ip") or "").strip():
             if not str(row.get("visio_ip_read") or "").strip():
                 row["visio_ip_read"] = "exact"

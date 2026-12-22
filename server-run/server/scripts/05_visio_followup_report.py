@@ -9526,6 +9526,8 @@ def _person_action(row: dict) -> str:
         return "Same place, check which AP is live"
     if story.startswith("Review [shared IP"):
         return "Same IP, confirm which AP is live"
+    if story.startswith("Review [verify Visio IP"):
+        return "Check Visio IP on the drawing"
     if "soft name" in story_l or "soft port" in story_l:
         return "Check Visio name pair"
     if story.startswith("Pending to modify"):
@@ -9717,6 +9719,8 @@ def _why_reason(row: dict) -> str:
         return "Two records are up for the same place or IP."
     if story.startswith("Review [shared IP"):
         return "This IP is also on a migration row. Confirm which AP is live."
+    if story.startswith("Review [verify Visio IP"):
+        return "02a withheld this IP. Check the IP on the drawing by hand."
     if "soft name" in story.casefold() or "soft port" in story.casefold():
         return "Soft name was not selected, so the Visio text was not changed."
     if story.startswith("Pending to modify"):

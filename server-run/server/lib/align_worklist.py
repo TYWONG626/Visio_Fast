@@ -463,6 +463,12 @@ def classify_row(row: dict, *, placement_index: dict | None = None) -> dict:
                     f"(Visio={_clean(row.get('visio_switch'))} vs "
                     f"catalog={_clean(row.get('dnac_switch'))})"
                 )
+            if "page_review" in _clean(row.get("visio_ip_flags")).casefold():
+                bucket = "VISIO_IP_VERIFY"
+                human = (
+                    "02a withheld the Visio IP on this page. "
+                    "Check the page by hand before treating the AP as aligned."
+                )
         elif port_status == "Visio missing":
             bucket = "MANUAL_PORT_ON_VISIO"
             human = (

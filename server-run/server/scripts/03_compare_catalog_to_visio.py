@@ -162,7 +162,7 @@ def main(argv=None) -> int:
         core_args.append("--allow-mixed-exports")
     if args.trust_soft_port_links:
         core_args.append("--trust-soft-port-links")
-    elif vendor.is_file():
+    if vendor.is_file() and not args.legacy_name_pair:
         core_args.extend(["--visio-vendor", str(vendor)])
 
     return int(core.main(core_args) or 0)

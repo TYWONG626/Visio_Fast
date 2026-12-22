@@ -1438,6 +1438,7 @@ def _story_from_alignment(row: dict) -> tuple[str, str] | None:
         "SOFT_VISIO_PORT_REVIEW": STORY_SOFT_VISIO_PORT,
         "REACH_SPLIT_REVIEW": STORY_REVIEW_STATUS_SPLIT,
         "VISIO_LAYOUT_REVIEW": STORY_REVIEW_LAYOUT,
+        "VISIO_IP_VERIFY": STORY_VISIO_IP_VERIFY,
     }
     if align in static:
         return static[align], human or align

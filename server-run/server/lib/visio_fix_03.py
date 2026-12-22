@@ -349,12 +349,18 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
 
     ip_shape = row.get("visio_ip_shape_id") or row.get("ap_shape_id")
     pairing_blocks_auto = pairing_status in {"suspect", "typo_only"} and not format_target
+    page_review = "page_review" in _c(row.get("visio_ip_flags")).casefold()
+    if page_review:
+        ip_auto_ok = False
+        row["visio_fix_ip"] = ""
+        notes.append("02a page review withheld this IP — step 04 will not write it")
     can_auto_ip = (
         FIX_AP_IP in problems
         and ip_auto_ok
         and ip_shape
         and not pairing_blocks_auto
         and bool(row.get("visio_fix_ip"))
+        and not page_review
     )
     if FIX_AP_IP in problems and not can_auto_ip:
         if pairing_status == "suspect":

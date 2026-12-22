@@ -831,6 +831,7 @@ def load_visio_rows(
                     "glue_audit": _cell(row, header.get("glue_audit")),
                     "tripod_ok": _cell(row, header.get("tripod_ok")),
                     "visio_ip_flags": _cell(row, header.get("visio_ip_flags")),
+                    "ip_pair_tier": _cell(row, header.get("ip_pair_tier")),
                     "ap_icon": _cell(row, header.get("ap_icon")),
                     "visio_layout": _cell(row, header.get("visio_layout")),
                     "visio_ip_pairing_status": _cell(row, header.get("visio_ip_pairing_status")),

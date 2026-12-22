@@ -241,6 +241,32 @@ def _arm_retention(job: Job) -> None:
             parent.delete_after = when
 
 
+def _safe_extract_zip(visio_zip: Path, drawings_dir: Path) -> None:
+    """Extract a Visio zip and refuse members that would land outside drawings/."""
+    dest_root = drawings_dir.resolve()
+    try:
+        zf = zipfile.ZipFile(visio_zip)
+    except zipfile.BadZipFile as exc:
+        raise ValueError("Visio upload is not a valid zip.") from exc
+    with zf:
+        for info in zf.infolist():
+            name = str(info.filename or "").replace("\\", "/")
+            if not name or name.endswith("/"):
+                continue
+            if name.startswith("/") or name.startswith("../") or "/../" in f"/{name}":
+                raise ValueError("Visio zip contains an unsafe path.")
+            target = (dest_root / name).resolve()
+            if dest_root != target and dest_root not in target.parents:
+                raise ValueError("Visio zip contains an unsafe path.")
+        zf.extractall(drawings_dir)
+
+
+def _hold_site_folders(work_dir: Path) -> list[str]:
+    from visio_site_scope import hold_site_folders_from_02a
+
+    return hold_site_folders_from_02a(work_dir / "Results" / "02a_Visio_Inventory.xlsx")
+
+
 def _layout_inputs(
     work_dir: Path,
     visio_zip: Path,
@@ -251,8 +277,7 @@ def _layout_inputs(
     """Lay out drawings/ and data/ in the temp dir; return the four paths."""
     drawings_dir = work_dir / "drawings"
     drawings_dir.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(visio_zip) as zf:
-        zf.extractall(drawings_dir)
+    _safe_extract_zip(visio_zip, drawings_dir)
 
     data_dnac = work_dir / "data" / "DNAC"
     data_nce = work_dir / "data" / "NCE"
@@ -306,9 +331,13 @@ def start_compare_job(
     job.retain_amount = keep_for
     job.retain_unit = keep_unit
 
-    drawings_dir, dnac_dest, nce_dest, lldp_dest = _layout_inputs(
-        work_dir, visio_zip, dnac_file, nce_file, lldp_file
-    )
+    try:
+        drawings_dir, dnac_dest, nce_dest, lldp_dest = _layout_inputs(
+            work_dir, visio_zip, dnac_file, nce_file, lldp_file
+        )
+    except Exception:
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise
 
     argv = [
         "--drawings", str(drawings_dir),
@@ -360,6 +389,24 @@ def start_apply_job(
             f"compare job {compare_job_id} is {parent.status}, not done"
         )
 
+    hold_folders = _hold_site_folders(parent.work_dir)
+    hold_fold = {name.casefold() for name in hold_folders}
+    requested = [str(item).strip() for item in (sites or []) if str(item).strip()]
+    blocked = [name for name in requested if name.casefold() in hold_fold]
+    if blocked:
+        raise ValueError(
+            "Hold phase 2 for "
+            + ", ".join(blocked)
+            + ". That site folder still has more than one unmarked drawing. "
+            "Mark or remove the older drawing and run phase 1 again."
+        )
+    merged_excludes = list(excludes or [])
+    seen_ex = {str(item).strip().casefold() for item in merged_excludes if str(item).strip()}
+    for folder in hold_folders:
+        if folder.casefold() not in seen_ex:
+            merged_excludes.append(folder)
+            seen_ex.add(folder.casefold())
+
     job_id = uuid.uuid4().hex[:12]
     job = Job(job_id, parent.work_dir, phase="apply")
     job.parent_job_id = compare_job_id
@@ -400,7 +447,7 @@ def start_apply_job(
     # Site filters. Default (none) = all sites.
     for s in (sites or []):
         argv += ["--site", s]
-    for s in (excludes or []):
+    for s in merged_excludes:
         argv += ["--exclude", s]
 
     with _JOBS_LOCK:

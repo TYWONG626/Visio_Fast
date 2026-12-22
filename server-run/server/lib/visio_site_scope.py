@@ -110,6 +110,62 @@ def resolve_site_scope(
     return inc, exc
 
 
+def hold_site_folders_from_02a(xlsx_path: Path) -> list[str]:
+    """Site folder names that 02a marked as more than one unmarked drawing."""
+    if not xlsx_path.is_file():
+        return []
+    try:
+        from openpyxl import load_workbook
+    except Exception:
+        return []
+    try:
+        wb = load_workbook(xlsx_path, read_only=True, data_only=True)
+    except Exception:
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+    try:
+        if "Read notes" not in wb.sheetnames:
+            return []
+        for row in wb["Read notes"].iter_rows(min_col=1, max_col=1, values_only=True):
+            text = str(row[0] or "").strip()
+            marker = "more than one unmarked drawing"
+            if marker not in text.casefold():
+                continue
+            left = text.split(":", 1)[0].strip()
+            folder = left.replace("/", "\\").rstrip("\\").split("\\")[-1].strip()
+            key = folder.casefold()
+            if folder and key not in seen:
+                seen.add(key)
+                found.append(folder)
+        return found
+    finally:
+        wb.close()
+
+
+def apply_hold_site_scope(
+    includes: frozenset[str],
+    excludes: frozenset[str],
+    hold_folders: Iterable[str] | None,
+) -> frozenset[str]:
+    """Skip hold folders on Apply. Refuse when the caller asked to edit one."""
+    hold = normalize_site_list(hold_folders)
+    if not hold:
+        return excludes
+    hold_fold = {name.casefold() for name in hold}
+    blocked = sorted(code for code in includes if code.casefold() in hold_fold)
+    if blocked:
+        shown = ", ".join(blocked)
+        raise SystemExit(
+            f"Hold phase 2 for {shown}. "
+            "That site folder still has more than one unmarked drawing. "
+            "Mark or remove the older drawing and run phase 1 again."
+        )
+    merged = set(excludes)
+    merged.update(hold)
+    return frozenset(merged)
+
+
 def filter_apply_by_sites(
     rows: list[dict],
     sites: frozenset[str],

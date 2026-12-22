@@ -217,13 +217,16 @@ async def run_to_compare(
         )
     amount, unit = _retention(keep_for, keep_unit)
     try:
-        job = start_compare_job(
-            visio_path, dnac_path, nce_path, lldp_path,
-            soft=_bool_form(soft, True),
-            allow_mixed=_bool_form(allow_mixed, True),
-            keep_for=amount,
-            keep_unit=unit,
-        )
+        try:
+            job = start_compare_job(
+                visio_path, dnac_path, nce_path, lldp_path,
+                soft=_bool_form(soft, True),
+                allow_mixed=_bool_form(allow_mixed, True),
+                keep_for=amount,
+                keep_unit=unit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         return JSONResponse(
             status_code=202,
             content={

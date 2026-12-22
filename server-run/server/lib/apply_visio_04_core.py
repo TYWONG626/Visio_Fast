@@ -365,7 +365,12 @@ def write_actions_workbook_simple(
 def main(argv: list[str] | None = None) -> int:
     global _FILE_FILTER, _SITE_FILTERS, _SITE_EXCLUDES, _WITH_STANDARDIZE, _FIX_CATEGORIES, _COMPARE_XLSX_FOR_03
 
-    from visio_site_scope import peel_site_shorthand_flags, resolve_site_scope
+    from visio_site_scope import (
+        apply_hold_site_scope,
+        hold_site_folders_from_02a,
+        peel_site_shorthand_flags,
+        resolve_site_scope,
+    )
 
     raw_argv = list(argv) if argv is not None else sys.argv[1:]
     argv_clean, site_shorthand, exclude_shorthand = peel_site_shorthand_flags(raw_argv)
@@ -449,6 +454,18 @@ def main(argv: list[str] | None = None) -> int:
         list(pre_args.exclude or []) + exclude_shorthand,
         all_sites=bool(pre_args.all_sites),
     )
+    hold_folders = hold_site_folders_from_02a(
+        Path(pre_args.results_dir) / "02a_Visio_Inventory.xlsx"
+    )
+    if hold_folders:
+        print(
+            "04 hold: skip site folder(s) with more than one unmarked drawing: "
+            + ", ".join(hold_folders),
+            flush=True,
+        )
+        _SITE_EXCLUDES = apply_hold_site_scope(
+            _SITE_FILTERS, _SITE_EXCLUDES, hold_folders
+        )
     _WITH_STANDARDIZE = bool(pre_args.with_standardize)
     _FIX_CATEGORIES = set()
     if pre_args.all:
