@@ -377,6 +377,8 @@ python scripts/03_compare_catalog_to_visio.py --results-dir Results --trust-soft
 python scripts/05_visio_followup_report.py --results-dir Results --use-03-alignment --visio-drawings drawings
 ```
 
+Step 05 compares the catalog with the Visio text after step 04. The workbook uses the same kind of finding as step 03. **Already matched** is Aligned with Visio. **Visio updated** is a pending or soft-name write that stayed. **Needs a person** is Enable LLDP and the other 03 buckets. Each AP is on one sheet. Differing DNAC, NCE, and LLDP export days are a note on a good row. The last columns on each sheet are the catalog AP name, IP, interface port, vendor, and connected switch. Those values come from DNAC, LLDP, or NCE, and a blank cell means that source has no value.
+
 Optional: set `ACCURACY_STRICT=1` before **05** to keep more rows in **Needs a person** (see script header).
 
 ---
@@ -419,7 +421,7 @@ set API_KEY=paste-the-string-here
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
-On the computer running the server, open `http://127.0.0.1:8000/route/docs`. Other PCs open `http://<server-pc-name>:8000/route/docs`. Replace `<server-pc-name>` with the name printed on the `Other PCs` line. Click **Authorize** and paste the key. The header name is `X-API-Key`.
+On the computer running the server, open `http://127.0.0.1:8000/route/docs`. Other PCs open `http://<server-pc-name>:8000/route/docs`. Replace `<server-pc-name>` with the name printed on the `Other PCs` line. Click **Authorize** and paste the key. The header name is `X-API-Key`. The other PC must be on the same network. If it cannot open the page, allow port 8000 in Windows Firewall. Download a finished zip before you restart. A restart clears every `job_id`. Start only one Apply for the same compare job.
 
 On each start form, `keep_for` is a whole number and `keep_unit` is `days` or `hours`. Leave `keep_for` blank to keep the server files until you delete the job. Do not send a day count and an hour count for the same job. `0` means keep. The clock starts when the job finishes. An apply job writes that same deadline onto the compare job, because they share one folder.
 
