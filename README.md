@@ -73,7 +73,7 @@ $env:API_KEY="paste-the-string-here"
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
-Leave that window open. On the server PC, open `http://127.0.0.1:8000/route/docs`. On another PC on the same network, open `http://<server-pc-name>:8000/route/docs`. `<server-pc-name>` is the name on the `Other PCs` line in the server window.
+Leave that window open. On the server PC, open `http://127.0.0.1:8000/route/docs`. On another PC on the same network, open `http://<server-pc-name>:8000/route/docs`. `<server-pc-name>` is the name on the `Other PCs` line in the server window. If that other PC cannot open the page, allow port 8000 in Windows Firewall. Download a finished zip before you restart the server. A restart clears every `job_id`. Start only one Apply for the same compare job. Collect DNAC, NCE, and LLDP on the same day when you can. Keep one current drawing in each site folder.
 
 Put `visio.zip`, the DNAC export, the NCE export, and the LLDP file in `server-run\client\inputs`. Then, from `server-run\client`:
 
