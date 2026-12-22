@@ -204,6 +204,17 @@ async def run_to_compare(
     upload_dir, visio_path, dnac_path, nce_path, lldp_path = await _save_uploads(
         visio, dnac, nce, lldp
     )
+    lldp_suffix = lldp_path.suffix.casefold()
+    if lldp_suffix not in {".xlsx", ".xlsm"}:
+        import shutil
+        shutil.rmtree(upload_dir, ignore_errors=True)
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "LLDP must be the neighbors Excel. "
+                "Run prepare_inputs.py first. This page cannot convert an LLDP JSON."
+            ),
+        )
     amount, unit = _retention(keep_for, keep_unit)
     try:
         job = start_compare_job(
