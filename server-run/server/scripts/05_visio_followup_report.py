@@ -1,20 +1,22 @@
 # -*- coding: utf-8 -*-
-"""05 — catalog compared with Visio after step 04.
+"""05 — Visio follow-up report (coverage, before/after, human follow-up).
 
-Step 03 compares the catalog with the Visio text from step 02.
-Step 05 compares that same catalog with the Visio text after step 04
-and reports the same kind of finding. Each AP is on one sheet.
+Every AP from DNAC, NCE, LLDP, and Visio is on All APs exactly once.
 
   Already matched
-      03 bucket Aligned with Visio. Name, port, and IP already agree.
-      A note marks DNAC, NCE, and LLDP export days that differ.
+      AP name, interface port, and IP need no Visio change.
   Visio updated
-      03 bucket Pending to modify, or a soft name/port pair, and step 04
-      kept the write. Soft name is updated only when that option was on
-      and the write stayed.
+      One or more of name / port / IP was written. What was modified
+      names the fields that changed.
   Needs a person
-      Enable LLDP, and every other 03 bucket. A failed or skipped write
-      stays here. Person action is the short job. Why states the reason.
+      Not fully paired, unreachable, edit failed, port range, status
+      split, missing APn, catalog-only work, or any other open action.
+      Person action is the short after-modification job, using the
+      same kind of finding as step 03.
+      Informational codes such as "IP — aligned" do not force this.
+
+Modified is the before/after record of every Visio write: what changed,
+what was left as it was, and whether a person still has to act.
 
 Output
 ------
@@ -5562,16 +5564,6 @@ def _row_from(
         "IP vs trusted source": story.get("ip_change") or "",
         "DNAC/LLDP neighbor from:": port_from,
         "Neighbor port": shown_port,
-        "_cat_name": _s((catalog or {}).get("ap_name")),
-        "_cat_name_from": _s((catalog or {}).get("name_source")),
-        "_cat_ip": _s(story.get("trusted_ip")),
-        "_cat_ip_from": _s(story.get("trusted_ip_from")),
-        "_cat_port": shown_port,
-        "_cat_port_from": port_from,
-        "_cat_vendor": _s((catalog or {}).get("ap_vendor")),
-        "_cat_vendor_from": _s((catalog or {}).get("vendor_source")),
-        "_cat_switch": _catalog_switch_name(catalog),
-        "_cat_switch_from": _catalog_switch_source(catalog),
         "Controller status": ctrl_status,
         "Controller status conflict": _controller_status_conflict_label(
             story.get("controller_status_conflict")
@@ -7401,17 +7393,13 @@ def _widths(cols: list[str]) -> dict[str, int]:
         "What to do": 56,
         "Why": 44,
         "Result": 18,
-        "AP name": 32,
-        "AP IP": 16,
-        "AP interface port": 20,
-        "AP vendor": 12,
-        "AP connected switch": 28,
-        "Information from": 46,
         "Visio name": 30,
         "Port before": 16,
         "Port after": 16,
         "IP before": 16,
         "IP after": 16,
+        "AP status": 22,
+        "Status from": 16,
     }
     return {c: _scale_col_width(wide.get(c, 14)) for c in cols}
 
@@ -9312,87 +9300,7 @@ def _write_start_here(ws, *, meta: dict, report: dict) -> None:
     ws.sheet_properties.tabColor = "7030A0"
 
 
-def _write_failed(row: dict) -> bool:
-    if _s(row.get("Name change")) == "Did not stay":
-        return True
-    if _s(row.get("Port change")) == "Did not stay":
-        return True
-    ip_change = _s(row.get("IP vs trusted source"))
-    if "did not stay" in ip_change.casefold() or ip_change == IP_DID_NOT_STAY:
-        return True
-    failed = {
-        CODE_FAIL,
-        CODE_FAIL_NAME,
-        CODE_FAIL_PORT,
-        CODE_FAIL_IP,
-        CODE_NOT_APPLIED,
-    }
-    return bool(_row_codes(row) & failed)
-
-
-def _write_succeeded(row: dict) -> bool:
-    if _write_failed(row):
-        return False
-    changed = _what_was_modified(row)
-    return changed not in {"", "Nothing was written", "See before and after"}
-
-
-def _operator_sheet(row: dict) -> str:
-    """One sheet per AP, using the 03 bucket and whether step 04 kept the write."""
-    story = _story_bucket(row)
-    folded = story.casefold()
-    if story.startswith("Enable LLDP"):
-        return "needs"
-    if story == "Aligned with Visio" or story.startswith("Aligned with Visio"):
-        return "matched"
-    soft = "soft name" in folded or "soft port" in folded
-    if story.startswith("Pending to modify") or soft:
-        return "updated" if _write_succeeded(row) else "needs"
-    return "needs"
-
-
-def _apply_operator_sheets(report: dict) -> None:
-    """Replace the three work lists so each AP is on exactly one sheet."""
-    matched: list[dict] = []
-    updated: list[dict] = []
-    needs: list[dict] = []
-    for row in report["all_aps"]:
-        sheet = _operator_sheet(row)
-        row["_short_sheet"] = sheet
-        if sheet == "needs":
-            needs.append(row)
-            continue
-        row["Still needs a person"] = "No"
-        if sheet == "updated":
-            updated.append(row)
-        else:
-            matched.append(row)
-
-    def _name(row: dict) -> str:
-        return _s(row.get("Catalog AP name") or row.get("Visio name before")).casefold()
-
-    matched.sort(key=_name)
-    updated.sort(key=_name)
-    needs.sort(key=lambda row: (_person_action(row).casefold(), _name(row)))
-    report["good"] = matched
-    report["modified"] = updated
-    report["followups"] = needs
-
-
-def _export_note(row: dict) -> str:
-    if _is_mixed_export(row):
-        return "Export days differ"
-    return ""
-
-
 def _short_result(row: dict) -> str:
-    sheet = _s(row.get("_short_sheet"))
-    if sheet == "needs":
-        return "Needs a person"
-    if sheet == "updated":
-        return "Visio updated"
-    if sheet == "matched":
-        return "Already matched"
     if row.get("_needs"):
         return "Needs a person"
     status = _s(row.get("Status"))
@@ -9501,37 +9409,9 @@ def _person_action(row: dict) -> str:
     up = reach == "up"
     decom_test = _has_decom_or_test(row)
     neighbor = bool(_s(row.get("Neighbor port")))
+    mixed = _is_mixed_export(row)
     step_l = step.casefold()
     story_l = story.casefold()
-
-    if story.startswith("Enable LLDP"):
-        return "Enable LLDP"
-    if story.startswith("Dead AP") or story.startswith("Migration (both sources offline)"):
-        return "Check if down for now, or stays down"
-    if story.startswith("Unreachable on Visio"):
-        return "Check decom or unreachable tag"
-    if story == "Visio only":
-        return "Visio only, check if retired"
-    if story.startswith("Active AP, add"):
-        return "Reachable, add this AP in Visio manually"
-    if story.startswith("Migration (old") or story.startswith("Potential migration (old"):
-        return "Check if the old AP stays down"
-    if story.startswith("Migration (new") or story.startswith("Potential migration (new"):
-        return "Keep this AP, confirm the old record"
-    if story.startswith("Review [status split"):
-        return "Check AP status again"
-    if story.startswith("Review [both up"):
-        return "Same place, check which AP is live"
-    if story.startswith("Review [shared IP"):
-        return "Same IP, confirm which AP is live"
-    if "soft name" in story_l or "soft port" in story_l:
-        return "Check Visio name pair"
-    if story.startswith("Pending to modify"):
-        if _write_failed(row):
-            return "Retry Visio edit"
-        return "Check Visio name and port"
-    if story.startswith("Review"):
-        return "Check Visio name and port"
 
     if (
         CODE_REACH_SPLIT in codes
@@ -9683,6 +9563,9 @@ def _person_action(row: dict) -> str:
     ):
         return "Check updated Visio text"
 
+    if mixed or step == NS_MIXED_EXPORT:
+        return "Confirm neighbor, mixed export days"
+
     if up and not on_visio:
         return "Reachable, add this AP in Visio manually"
     if step:
@@ -9690,125 +9573,35 @@ def _person_action(row: dict) -> str:
     return "Check this AP"
 
 
-def _why_reason(row: dict) -> str:
-    """Why the person should act. The 03 bucket is the reason."""
-    story = _story_bucket(row)
-    if story.startswith("Enable LLDP"):
-        return "Controller is up. Poll LLDP on the access switch."
-    if story.startswith("Dead AP"):
-        return "Unreachable and not on Visio. Confirm it is only down for now, or it will not come back."
-    if story.startswith("Migration (both sources offline)"):
-        return "DNAC and NCE are both down. Confirm it is temporary, or it will not come back."
-    if story.startswith("Unreachable on Visio"):
-        return "This AP is still drawn and the controller says unreachable."
-    if story == "Visio only":
-        return "The drawing has this AP. DNAC, NCE, and LLDP do not."
-    if story.startswith("Active AP, add"):
-        return "Reachable in the catalog and not drawn on Visio."
-    if story.startswith("Migration (old") or story.startswith("Potential migration (old"):
-        return "Old record in a migration. Confirm it will not come back before you remove it."
-    if story.startswith("Migration (new") or story.startswith("Potential migration (new"):
-        return "New record in a migration. Confirm this is the live AP."
-    if story.startswith("Review [status split"):
-        return "DNAC, NCE, and LLDP disagree on up or down."
-    if story.startswith("Review [both up"):
-        return "Two records are up for the same place or IP."
-    if story.startswith("Review [shared IP"):
-        return "This IP is also on a migration row. Confirm which AP is live."
-    if "soft name" in story.casefold() or "soft port" in story.casefold():
-        return "Soft name was not selected, so the Visio text was not changed."
-    if story.startswith("Pending to modify"):
-        if _write_failed(row):
-            return "Step 04 did not keep the Visio text."
-        return "Step 04 did not write this Visio text."
-    if story.startswith("Review"):
-        return "The catalog and the drawing still need a person to confirm."
-    return _person_action(row)
-
-
 def _why_text(row: dict) -> str:
     result = _short_result(row)
-    note = _export_note(row)
     if result == "Already matched":
-        return note
-    if result == "Visio updated":
+        return ""
+    if result == "Visio updated" and not row.get("_needs"):
         changed = _what_was_modified(row)
         if changed and changed != "Nothing was written":
-            base = f"Visio text now matches the catalog ({changed})."
-        else:
-            base = "Visio text now matches the catalog."
-        return f"{base} {note}".strip()
-    reason = _why_reason(row)
-    if note and "export day" not in reason.casefold():
-        return f"{reason} {note}".strip()
-    return reason
+            return f"Visio updated, {changed}"
+        return "Visio updated"
+    action = _person_action(row)
+    if _is_mixed_export(row) and "mixed export" not in action.casefold():
+        return f"{action}. mixed export days"
+    return action
 
 
-CATALOG_DRAW_COLS = [
-    "AP name",
-    "AP IP",
-    "AP interface port",
-    "AP vendor",
-    "AP connected switch",
-    "Information from",
-]
-
-
-def _controller_source(value) -> str:
-    """Keep a source label only when it names DNAC, NCE, or LLDP."""
-    text = _s(value)
-    folded = text.casefold()
-    if "nce" in folded and "lldp" in folded:
-        return "NCE(LLDP)"
-    if "dnac" in folded:
-        return "DNAC"
-    if "nce" in folded:
-        return "NCE"
-    if "lldp" in folded:
-        return "LLDP"
-    return ""
-
-
-def _catalog_switch_name(catalog: dict | None) -> str:
-    return _s((catalog or {}).get("trusted_switch"))
-
-
-def _catalog_switch_source(catalog: dict | None) -> str:
-    cat = catalog or {}
-    source = _controller_source(cat.get("uplink_source"))
-    if source:
-        return source
-    switch = _catalog_switch_name(cat)
-    if not switch:
-        return ""
-    if switch == _s(cat.get("DNAC_switch")):
-        return "DNAC"
-    if switch == _s(cat.get("LLDP_switch")):
-        return "LLDP"
-    if switch == _s(cat.get("NCE_switch")):
-        return "NCE"
-    return ""
-
-
-def _catalog_draw_block(row: dict) -> dict:
-    """Name, IP, port, vendor, and switch from DNAC, NCE, or LLDP only."""
-    pairs = (
-        ("AP name", "_cat_name", "_cat_name_from"),
-        ("AP IP", "_cat_ip", "_cat_ip_from"),
-        ("AP interface port", "_cat_port", "_cat_port_from"),
-        ("AP vendor", "_cat_vendor", "_cat_vendor_from"),
-        ("AP connected switch", "_cat_switch", "_cat_switch_from"),
-    )
-    out: dict[str, str] = {}
-    bits: list[str] = []
-    for label, value_key, from_key in pairs:
-        value = _s(row.get(value_key))
-        source = _controller_source(row.get(from_key))
-        out[label] = value
-        if value and source:
-            bits.append(f"{label}: {source}")
-    out["Information from"] = "; ".join(bits)
-    return out
+def _ap_status_cells(row: dict) -> dict:
+    """Controller status and its DNAC, NCE, or LLDP source. Blank when unknown."""
+    status = _s(row.get("Controller status"))
+    source = _s(row.get("Status from"))
+    folded = status.casefold()
+    if (
+        not status
+        or folded in {"no such information", "n/a", "na", "none", "--"}
+        or folded == "cdp/lldp neighbor missing"
+    ):
+        return {"AP status": "", "Status from": ""}
+    if not any(token in source.upper() for token in ("DNAC", "NCE", "LLDP")):
+        source = ""
+    return {"AP status": status, "Status from": source}
 
 
 def _short_fact_row(row: dict) -> dict:
@@ -9824,29 +9617,22 @@ def _short_fact_row(row: dict) -> dict:
         "Visio page": _s(row.get("Visio page")),
         "Visio file": _s(row.get("Visio file")),
     }
-    item.update(_catalog_draw_block(row))
+    item.update(_ap_status_cells(row))
     return item
 
 
-def _write_short_summary(ws, *, report: dict, missing: list, meta: dict | None = None) -> None:
+def _write_short_summary(ws, *, report: dict, missing: list) -> None:
     all_aps = report["all_aps"]
     n_match = len(report["good"])
     n_updated = len(report["modified"])
     n_needs = len(report["followups"])
     ws["A1"] = "05 Visio follow-up"
     ws["A1"].font = Font(bold=True, size=16)
-    ws["A3"] = (
-        "05 compares the catalog with Visio after step 04. "
-        "Open Needs a person first. Already matched and Visio updated are done."
-    )
+    ws["A3"] = "Open Needs a person first. That sheet is the work list."
     rows = [
-        ("Already matched", n_match, "Catalog and Visio text agree. Note marks export days that differ."),
-        ("Visio updated", n_updated, "Step 04 kept the write. The text now agrees with the catalog."),
-        (
-            "Needs a person",
-            n_needs,
-            "A person still has to act. See Person action. The last columns are the DNAC, LLDP, and NCE values to type on the drawing.",
-        ),
+        ("Already matched", n_match, "No Visio change is needed."),
+        ("Visio updated", n_updated, "Step 04 wrote Visio text. See What was modified."),
+        ("Needs a person", n_needs, "A person still has to act. See Person action."),
         ("All APs", len(all_aps), "Every catalog AP and every Visio AP, once."),
         ("Missing", len(missing), "Must be 0."),
     ]
@@ -9870,47 +9656,9 @@ def _write_short_summary(ws, *, report: dict, missing: list, meta: dict | None =
     ws.column_dimensions["A"].width = _scale_col_width(22)
     ws.column_dimensions["B"].width = _scale_col_width(12)
     ws.column_dimensions["C"].width = _scale_col_width(62)
-    next_row = 12
-    stale = _s((meta or {}).get("stale_source_warning"))
-    n_mixed = sum(
-        1
-        for row in list(report["good"]) + list(report["modified"])
-        if _export_note(row)
-    )
-    if stale or n_mixed:
-        ws.cell(next_row, 1, "Export days").font = s05.BOLD
-        note = stale or "DNAC, NCE, and LLDP are from different days."
-        cell = ws.cell(next_row, 2, note)
-        cell.alignment = WRAP
-        ws.merge_cells(start_row=next_row, start_column=2, end_row=next_row, end_column=3)
-        ws.row_dimensions[next_row].height = 36
-        next_row += 1
-        ws.cell(
-            next_row,
-            1,
-            "Same-day exports",
-        ).font = s05.BOLD
-        advice = (
-            "Collect DNAC, NCE, and LLDP on the same day when you can. "
-            f"{n_mixed} Already matched or Visio updated rows stay good. Their export days differ."
-        )
-        cell = ws.cell(next_row, 2, advice)
-        cell.alignment = WRAP
-        ws.merge_cells(start_row=next_row, start_column=2, end_row=next_row, end_column=3)
-        ws.row_dimensions[next_row].height = 36
-        next_row += 1
-        ws.cell(next_row, 1, "Drawings").font = s05.BOLD
-        cell = ws.cell(
-            next_row,
-            2,
-            "Keep one current drawing in each site folder. Mark or remove older copies before you zip.",
-        )
-        cell.alignment = WRAP
-        ws.merge_cells(start_row=next_row, start_column=2, end_row=next_row, end_column=3)
-        next_row += 2
     if missing:
-        ws.cell(next_row, 1, "Missing names").font = s05.BOLD
-        for i, name in enumerate(missing, next_row + 1):
+        ws.cell(12, 1, "Missing names").font = s05.BOLD
+        for i, name in enumerate(missing, 13):
             ws.cell(i, 1, name)
 
 
@@ -9926,7 +9674,7 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
 
     summary = wb.active
     summary.title = "Summary"
-    _write_short_summary(summary, report=report, missing=missing, meta=meta)
+    _write_short_summary(summary, report=report, missing=missing)
 
     needs_rows = []
     for row in followups:
@@ -9937,7 +9685,6 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
     for row in modified:
         item = _short_fact_row(row)
         item["What was modified"] = _what_was_modified(row)
-        item["Note"] = _export_note(row)
         updated_rows.append(item)
     matched_rows = []
     for row in good:
@@ -9948,8 +9695,7 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
                 or _s(row.get("Visio name before")),
                 "Visio page": _s(row.get("Visio page")),
                 "Visio file": _s(row.get("Visio file")),
-                "Note": _export_note(row),
-                **_catalog_draw_block(row),
+                **_ap_status_cells(row),
             }
         )
     all_rows = []
@@ -9981,7 +9727,8 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
             "Why",
             "Visio page",
             "Visio file",
-            *CATALOG_DRAW_COLS,
+            "AP status",
+            "Status from",
         ],
     )
     _write_table(
@@ -9999,15 +9746,22 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
             "IP after",
             "Visio page",
             "Visio file",
-            "Note",
-            *CATALOG_DRAW_COLS,
+            "AP status",
+            "Status from",
         ],
     )
     _write_table(
         wb,
         "Already matched",
         matched_rows,
-        ["Catalog AP name", "Visio name", "Visio page", "Visio file", "Note", *CATALOG_DRAW_COLS],
+        [
+            "Catalog AP name",
+            "Visio name",
+            "Visio page",
+            "Visio file",
+            "AP status",
+            "Status from",
+        ],
     )
     _write_table(
         wb,
@@ -10026,7 +9780,8 @@ def write_report(path: Path, *, meta: dict, report: dict, spacing, incomplete) -
             "Why",
             "Visio page",
             "Visio file",
-            *CATALOG_DRAW_COLS,
+            "AP status",
+            "Status from",
         ],
     )
     return _save_workbook(wb, path)
@@ -10390,7 +10145,6 @@ def main(argv=None) -> int:
     _sync_modified_sheet_from_all_aps(report["modified"], all_aps)
     with heartbeat("05", "05 rebuilding the report sheets", 20):
         report.update(_rebuild_report_slices(all_aps, report["modified"]))
-        _apply_operator_sheets(report)
     _progress_emit("05", "report slices rebuilt", done=4, total=5)
     meta_work = reader_clarity.summarize_verdicts(all_aps)
     n_match = sum(1 for r in all_aps if r.get("Status") == CODE_FINISHED_MATCH)
