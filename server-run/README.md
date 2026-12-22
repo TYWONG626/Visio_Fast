@@ -6,8 +6,8 @@ Use 64-bit Python 3.10 or newer. DNAC, NCE, LLDP, and the Visio zip are not in t
 
 | Folder | What it is |
 |--------|------------|
-| `Server` | The program. Start it here. |
-| `Client` | Where you put the input files, and where you run `prepare_inputs.py`. |
+| `server` | The program. Start it here. |
+| `client` | Where you put the input files, and where you run `prepare_inputs.py`. |
 
 If the Visio drawings are still `.vsd` as well as `.vsdx`, convert them with `convert_vsd_to_vsdx.py` in the parent folder before you zip the drawings. Long switch command lines in a JSON file are sliced with `JSON_Filter.py` in that same parent folder. Both are described in the main README.
 
@@ -32,9 +32,9 @@ Download a finished zip before you restart. A restart clears every `job_id`. Sta
 
 To stop the server, click that window and press **Ctrl+C**.
 
-## 2. Put the input files in Client\inputs
+## 2. Put the input files in client\inputs
 
-Open a second PowerShell window in `Client`. Put your files in `inputs`. Keep the original file names. The name must show which source it is.
+Open a second PowerShell window in `server-run\client`. Put your files in `inputs`. Keep the original file names. The name must show which source it is.
 
 | File | Name contains |
 |------|----------------|
@@ -49,6 +49,6 @@ Then run:
 python prepare_inputs.py
 ```
 
-Dated copies are written to `Client\inputs\by_date`. One folder per collection day, with `DNAC`, `NCE`, and `LLDP` inside it.
+Dated copies are written to `client\inputs\by_date`. One folder per collection day, with `DNAC`, `NCE`, and `LLDP` inside it.
 
-The guides and flowcharts are in `Server\docs`. Step-by-step pipeline rules are in `Server\README.md`.
+The guides and flowcharts are in `docs`. Step-by-step pipeline rules are in `server\README.md`.
