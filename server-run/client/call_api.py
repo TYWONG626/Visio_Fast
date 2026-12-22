@@ -9,7 +9,7 @@ Phase 2 (apply):    send the compare job_id + your choices → 04→05 → downl
 
 Usage
 -----
-    # Full two-phase flow (default): runs phase 1, pauses for review, then phase 2 with --all
+    # Phase 1 only (default): get the Excel to review
     python call_api.py
 
     # Phase 1 only (just get the Excel to review)
@@ -223,8 +223,8 @@ def main() -> int:
     p.add_argument("--no-cleanup", action="store_true", help="Do not delete the job on the server after download")
 
     # Phase control
-    p.add_argument("--phase", choices=["both", "compare", "apply"], default="both",
-                   help="both = phase 1 then phase 2 (default); compare = phase 1 only; apply = phase 2 only")
+    p.add_argument("--phase", choices=["both", "compare", "apply"], default="compare",
+                   help="compare = phase 1 only (default); apply = phase 2 only; both = phase 1 then phase 2")
     p.add_argument("--compare-job", default="", help="compare job_id (required for --phase apply)")
     # Phase 2 choices
     p.add_argument("--categories", default="",

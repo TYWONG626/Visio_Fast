@@ -18,3 +18,5 @@ Other PCs call http://<server-pc-name>:8000/route. Replace <server-pc-name> with
   pip install requests
   python call_api.py --address http://<server-pc-name>:8000/route --key YOUR_KEY
   python call_api.py --address http://127.0.0.1:8000/route --key YOUR_KEY
+
+The default `call_api.py` run is phase 1 only. Review the 03 Excel, then start phase 2 with `--phase apply --compare-job <id>`.
