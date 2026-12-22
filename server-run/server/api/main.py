@@ -54,6 +54,10 @@ async def _lifespan(_app: FastAPI):
     name = socket.gethostname()
     print(f"This PC:  http://127.0.0.1:8000/route/docs")
     print(f"Other PCs: http://{name}:8000/route/docs")
+    print("Other PCs must be on the same network as this server.")
+    print("If another PC cannot open the docs page, allow port 8000 in Windows Firewall.")
+    print("Download a finished zip before you restart. A restart clears every job_id.")
+    print("Start only one Apply for the same compare job.")
     yield
 
 
