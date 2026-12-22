@@ -1,20 +1,10 @@
 # Docs
 
-Operator and API guide: [Visio_document.md](./Visio_document.md).
+Short guide for the AP catalog and Visio compare.
 
-| You need | Section |
-|----------|---------|
-| Docs URL, API root, and auth | Top of the guide, Resources, Auth |
-| Every path and its success code | Resources |
-| Files to prepare and the zip you get back | Inputs, Outputs |
-| Server commands and client commands | Server PC, Client PC |
-| Firewall, restart, one Apply, same-day exports | Server PC |
-| Phase 1 form, 202 body, and curl | POST /route/run-to-compare |
-| Status fields, progress, log, download | Watch a job |
-| Phase 2 form, 409 bodies, and curl | POST /route/apply-edits |
-| Steps 01 to 05 | Steps |
-| Retention and DELETE | Keep and delete |
-| Symptom, cause, and fix | Common failures |
-| `.vsd`, network, and drawing layout | Limits |
+| File | Use |
+|------|-----|
+| [Visio_document.md](./Visio_document.md) | Overview, input, output, process, limitations, and additional readings |
+| [../docs/logic_charts](../docs/logic_charts) | Flowchart images used by the guide |
 
-Diagrams are in `logic_charts/`. Edit the `.mmd` file, then run `render_logic_charts.py`.
+Read `Visio_document.md` for the run. Use Additional readings when you call the API by hand.
