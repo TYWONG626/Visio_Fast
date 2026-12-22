@@ -8,6 +8,7 @@ Operator and API guide: [Visio_document.md](./Visio_document.md).
 | Every path and its success code | Resources |
 | Files to prepare and the zip you get back | Inputs, Outputs |
 | Server commands and client commands | Server PC, Client PC |
+| Firewall, restart, one Apply, same-day exports | Server PC |
 | Phase 1 form, 202 body, and curl | POST /route/run-to-compare |
 | Status fields, progress, log, download | Watch a job |
 | Phase 2 form, 409 bodies, and curl | POST /route/apply-edits |
