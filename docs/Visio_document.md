@@ -26,7 +26,7 @@ Step 03 compares the catalog with the uploaded drawings. Step 05 compares that s
 | LLDP | Job JSON, or neighbors Excel | `lldp` after conversion to neighbors Excel |
 | Visio | Site drawings, zipped as `visio.zip` for `call_api.py` | `visio` |
 
-Put the files in `server-run\client\inputs`. Run `prepare_inputs.py` from `server-run\client`. It converts LLDP JSON to Excel, attaches switch ports to the NCE export, and writes dated files under `inputs\by_date\YYYY-MM-DD\`. Upload those dated Excel files. The docs page does not convert LLDP JSON.
+Put the files in `server-run\client\inputs`. Run `server-run\client\prepare_inputs.py` before the upload. The steps are in Process, Client PC. Upload the three files the script prints under `Using`. The docs page does not convert LLDP JSON.
 
 Convert `.vsd` to `.vsdx` before you zip the drawings. Keep one current drawing in each site folder. Mark an older file with `(old)`.
 
@@ -58,7 +58,9 @@ The last columns on each 05 sheet are the catalog AP name, IP, interface port, v
 
 ## Process
 
-1. On the server PC, open PowerShell in `server-run\server`:
+### Server PC
+
+Open PowerShell in `server-run\server`:
 
 ```powershell
 pip install -r requirements.txt
@@ -67,11 +69,25 @@ $env:API_KEY="paste-the-string-here"
 python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
-Leave that window open. A restart clears every `job_id`. Download a finished zip before you restart. Start only one Apply for the same compare job.
+Leave that window open. On this PC open `http://127.0.0.1:8000/route/docs`. Another PC on the same network opens the `Other PCs` URL. If that PC cannot open the page, allow port 8000 in Windows Firewall on the server PC.
 
-2. Open the docs page. Click **Authorize** and paste the same key. Another PC must be on the same network. If that PC cannot open the page, allow port 8000 in Windows Firewall on the server PC.
+A restart clears every `job_id`. Download a finished zip before you restart. Start only one Apply for the same compare job. To stop the server, press **Ctrl+C** in that window.
 
-3. Prepare the inputs, upload the zip and the three dated Excel files, and start phase 1.
+### Client PC
+
+1. Put the DNAC export, the NCE export, the LLDP file, and `visio.zip` in `server-run\client\inputs`, or in `inputs\inbox`. Keep the original file names. Convert `.vsd` to `.vsdx` before you zip the drawings.
+
+2. Prepare the controller files with `server-run\client\prepare_inputs.py`. Open PowerShell in `server-run\client`:
+
+```powershell
+python prepare_inputs.py
+```
+
+The script reads the files in `inputs` and `inputs\inbox`. DNAC is dated. LLDP JSON is converted to the neighbors Excel. NCE is glued to that LLDP Excel. The dated copies go to `inputs\by_date\YYYY-MM-DD\DNAC`, `NCE`, and `LLDP`.
+
+A second run on the same day replaces that day's file. If a later run adds only one source, the other two stay on their earlier days. When the script finishes, it prints the three files under `Using`. Upload those three files. The docs page does not convert LLDP JSON. If NCE is present and no LLDP file is available, add the LLDP file and run `prepare_inputs.py` again.
+
+3. Open the docs page. Click **Authorize** and paste the server key. Upload `visio.zip` and the three files printed by `prepare_inputs.py`. Start phase 1.
 
 4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply.
 
