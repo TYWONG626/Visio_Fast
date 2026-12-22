@@ -54,7 +54,7 @@ The 05 workbook has five sheets:
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
 
-The last columns on each 05 sheet are the catalog AP name, IP, interface port, vendor, and connected switch. Those values come from DNAC, LLDP, or NCE. A blank cell means that source has no value. Differing export days are a note on a good row.
+The last columns on each 05 sheet are the catalog AP name, IP, interface port, vendor, connected switch, AP status, and Status from. Those values come from DNAC, LLDP, or NCE. Status from names the source of the AP status. A blank cell means that source has no value. Differing export days are a note on a good row.
 
 ## Process
 
