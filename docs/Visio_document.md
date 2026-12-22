@@ -94,13 +94,14 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read |
 | Older file marked `old`, `archive`, `backup`, `decom`, `discom`, `obsolete`, or `outdated` | That path is skipped |
 | Several folders named `Visio D-M-YYYY` | Only the newest date is read |
-| New page layout, or IP and port far from the AP name | The compare can attach the wrong IP or port |
+| Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP |
+| IP and port far from the AP name, or joined only by a long arrow | The compare can attach the wrong IP or port |
 | Hard pair | At least 4 of the 5 name parts must match: site, floor, closet, AP number, and description |
 | Site alias | ST1 and SWS only |
 | Phase 2 | Writes only the fields you select, from the 03 result |
-| Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new layout was read correctly |
+| Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
 
-Hold phase 2 for a site when the folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the page layout is new. Mark or remove the older files and run phase 1 again, or limit Apply with `site` or `exclude`.
+Hold phase 2 for a site when the folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set. Mark or remove the older files and run phase 1 again, or limit Apply with `site` or `exclude`.
 
 ## Additional readings
 
