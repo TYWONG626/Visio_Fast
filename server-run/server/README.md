@@ -412,7 +412,7 @@ Phase 2  POST /route/apply-edits      send the compare job_id + choices â†’ 04â†
 
 ### Setup
 
-From this `Server` folder, in CMD. There is no `.env` file. Set the key in the same window that starts the server, and leave that window open.
+From this `server` folder, in CMD. There is no `.env` file. Set the key in the same window that starts the server, and leave that window open.
 
 ```bat
 pip install -r requirements.txt
@@ -427,7 +427,7 @@ On each start form, `keep_for` is a whole number and `keep_unit` is `days` or `h
 
 `GET /route/jobs/{id}` field `progress` is the last log line. `GET /route/jobs/{id}/log` returns the last 80 lines. `tail=0` returns the full log. Click Execute again to see newer lines.
 
-From the `Client` folder next to this `Server` folder. Put your four files in `Client\inputs` first. Pass the same key you set above.
+From the `client` folder next to this `server` folder. Put your four files in `client\inputs` first. Pass the same key you set above.
 
 ```bat
 python call_api.py --address http://127.0.0.1:8000/route --key YOUR_KEY --prepare-only
