@@ -15,7 +15,7 @@ Phase 1 runs steps 01–03 and returns review files. Phase 2 runs steps 04–05 
 
 Step 03 compares the catalog with the uploaded drawings. Step 05 compares that same catalog with the Visio text after step 04.
 
-![Steps 01 to 05](../docs/logic_charts/03_steps.png)
+![Steps 01 to 05](logic_charts/03_steps.png)
 
 ## Input
 
@@ -54,7 +54,7 @@ The 05 workbook has five sheets:
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
 
-The last columns on each 05 sheet are the catalog AP name, IP, interface port, vendor, connected switch, AP status, and Status from. Those values come from DNAC, LLDP, or NCE. Status from names the source of the AP status. A blank cell means that source has no value. Differing export days are a note on a good row.
+The last columns on each 05 sheet are the catalog AP name, IP, interface port, vendor, connected switch, Information from, AP status, and Status from. Those values come from DNAC, LLDP, or NCE. Information from names the source of each catalog value. Status from names the source of the AP status. A blank cell means that source has no value. Differing export days are a note on a good row.
 
 ## Process
 
@@ -89,13 +89,13 @@ A second run on the same day replaces that day's file. If a later run adds only 
 
 3. Open the docs page. Click **Authorize** and paste the server key. Upload `visio.zip` and the three files printed by `prepare_inputs.py`. Start phase 1.
 
-4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply.
+4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply. If Summary names a site folder with more than one unmarked drawing, hold phase 2 for that site.
 
 5. Start phase 2. Choose the categories, and optionally one site. When that job is `done`, download the edited drawings and open the 05 **Needs a person** sheet.
 
 Collect DNAC, NCE, and LLDP on the same day when you can.
 
-![Server, client, and the docs URL](../docs/logic_charts/01_setup.png)
+![Server, client, and the docs URL](logic_charts/01_setup.png)
 
 ## Limitations
 
@@ -104,10 +104,10 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Client on another network | The docs page does not open |
 | Phone hotspot | Use the server PC hotspot IP. A phone often cannot open the Windows name |
 | uvicorn restart | An earlier `job_id` returns 404 |
-| Raw LLDP JSON uploaded on the docs page | LLDP ports stay empty. Run `prepare_inputs.py` first |
+| Raw LLDP JSON uploaded on the docs page | The server refuses the upload. Run `prepare_inputs.py` first |
 | Drawing left as `.vsd` | Text can still be read. The blank-icon check is unreliable |
 | Aspose convert without a license | The converted file can look empty |
-| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read |
+| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read. The 03 Summary names that site folder |
 | Older file marked `old`, `archive`, `backup`, `decom`, `discom`, `obsolete`, or `outdated` | That path is skipped |
 | Several folders named `Visio D-M-YYYY` | Only the newest date is read |
 | Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP |
@@ -127,6 +127,7 @@ Hold phase 2 for a site when the folder still has more than one unmarked drawing
 |--------|------|---------|-----|
 | GET | `/route` | 200 | Health check. No API key |
 | POST | `/route/run-to-compare` | 202 | Start phase 1. Returns a compare `job_id` |
+| GET | `/route/jobs` | 200 | List jobs held by this server process |
 | GET | `/route/jobs/{job_id}` | 200 | `queued`, `running`, `done`, or `failed` |
 | GET | `/route/jobs/{job_id}/progress` | 200 | Latest progress |
 | GET | `/route/jobs/{job_id}/log` | 200 | Log text. `tail` defaults to 80. `tail=0` is the full log |
@@ -138,7 +139,7 @@ Save `job_id` from the 202 body. Poll until `status` is `done`, then download.
 
 | Code | When |
 |------|------|
-| 400 | Unknown `categories`, or `keep_for` and `keep_unit` do not match |
+| 400 | Unknown `categories`, `keep_for` and `keep_unit` do not match, or LLDP is not the neighbors Excel |
 | 401 | `X-API-Key` missing or different from the server `API_KEY` |
 | 404 | This server process does not hold that `job_id` |
 | 409 | Download before `done`, or Apply while the compare job is not ready |
@@ -217,13 +218,14 @@ If two unmarked files hold the same AP name and the IP or port differs, step 02a
 
 The reader joins an AP name, an IP, and a switch port when those texts sit in one vertical stack, in one box, or in one column under the AP. A long arrow, a far label, or a mixed text box can attach the IP or port to another AP.
 
-![Layouts that pair, and layouts that need a manual check](../docs/logic_charts/04_drawing_limits.png)
+![Layouts that pair, and layouts that need a manual check](logic_charts/04_drawing_limits.png)
 
 ### Common failures
 
 | Symptom | Fix |
 |---------|-----|
 | Browser cannot open the docs page | Use the `Other PCs` URL on the same network. Allow port 8000 in Windows Firewall |
+| 400 on phase 1 | LLDP is a JSON. Run `prepare_inputs.py` and upload the neighbors Excel |
 | 401 | Send the same key as the server `API_KEY` |
 | 500 | Set `API_KEY` and start uvicorn again |
 | 409 on download | Poll until `done`. If `failed`, read the log |
