@@ -3629,6 +3629,28 @@ def default_visio_vendor_xlsx() -> Path:
     return ROOT / "Results" / "02b_Visio_AP_Vendor.xlsx"
 
 
+def _drawing_folder_warnings(visio_path: Path) -> list[str]:
+    """Read 02a notes that name a site folder with more than one unmarked drawing."""
+    if not visio_path.is_file():
+        return []
+    try:
+        wb = load_workbook(visio_path, read_only=True, data_only=True)
+    except Exception:
+        return []
+    try:
+        if "Read notes" not in wb.sheetnames:
+            return []
+        sheet = wb["Read notes"]
+        found: list[str] = []
+        for row in sheet.iter_rows(min_col=1, max_col=1, values_only=True):
+            text = str(row[0] or "").strip()
+            if "more than one unmarked drawing" in text.casefold():
+                found.append(text)
+        return found
+    finally:
+        wb.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--visio", default="", help="Visio Excel path")
@@ -3751,6 +3773,7 @@ def main(argv: list[str] | None = None) -> int:
         if clean(ap.get("visio_ap_name") or "")
     }
     result["visio_file"] = str(visio_path)
+    result["drawing_folder_warnings"] = _drawing_folder_warnings(visio_path)
     result["final_file"] = str(monitor_path)
     result["monitor_file"] = str(monitor_path)
     result["vendor_aware"] = vendor_aware

@@ -1744,6 +1744,32 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)
         row_i += 1
     row_i += 1
+    folder_warnings = [
+        str(item).strip()
+        for item in (result.get("drawing_folder_warnings") or [])
+        if str(item).strip()
+    ]
+    summary.cell(row_i, 1, "Site folders with more than one unmarked drawing").font = BOLD
+    row_i += 1
+    if folder_warnings:
+        for warning in folder_warnings:
+            cell = summary.cell(row_i, 1, warning)
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+            cell.fill = FILL_WARN
+            summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)
+            row_i += 1
+        hold = summary.cell(
+            row_i,
+            1,
+            "Hold phase 2 for those sites. Mark or remove the older drawing and run phase 1 again.",
+        )
+        hold.alignment = Alignment(wrap_text=True, vertical="top")
+        summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)
+        row_i += 1
+    else:
+        summary.cell(row_i, 1, "None. Each site folder read for this compare has one unmarked drawing.")
+        row_i += 1
+    row_i += 1
     cd = result.get("catalog_delta_counts") or {}
     summary.cell(row_i, 1, "Vs prior Record run").font = BOLD
     row_i += 1

@@ -10779,6 +10779,15 @@ def current_drawings(folder: Path) -> tuple[list[Path], list[str]]:
         vsd = [path for path in paths if path.suffix.casefold() == ".vsd"]
         if vsdx:
             chosen.extend(sorted(vsdx, key=lambda path: path.name.lower()))
+            if len(vsdx) > 1:
+                try:
+                    shown = directory.relative_to(folder)
+                except ValueError:
+                    shown = directory
+                notes.append(
+                    f"{shown}: more than one unmarked drawing ({len(vsdx)} files). "
+                    "Hold phase 2 for this site."
+                )
             if vsd:
                 notes.append(f"{directory.name}: skipped {len(vsd)} older .vsd copy file(s)")
             continue
