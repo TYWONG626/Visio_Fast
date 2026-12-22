@@ -1,4 +1,4 @@
-Put your own files here, then run python prepare_inputs.py in the Client folder.
+Put your own files here, then run python prepare_inputs.py in the client folder.
 
   visio.zip
   a DNAC CSV or Excel whose name contains dnac or Devices
