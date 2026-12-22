@@ -49,7 +49,7 @@ The 05 workbook has five sheets:
 | Sheet | Meaning |
 |-------|---------|
 | Summary | Counts, and a note when export days differ |
-| Needs a person | Work list. Person action is the short job. Why states the reason |
+| Needs a person | Work list. Person action is the short job. Why states the reason. A withheld Visio IP asks you to check the IP on the drawing |
 | Visio updated | A pending or soft-name write that stayed |
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
@@ -89,7 +89,7 @@ A second run on the same day replaces that day's file. If a later run adds only 
 
 3. Open the docs page. Click **Authorize** and paste the server key. Upload `visio.zip` and the three files printed by `prepare_inputs.py`. Start phase 1.
 
-4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply. If Summary names a site folder with more than one unmarked drawing, hold phase 2 for that site.
+4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply. If Summary names a site folder with more than one unmarked drawing, hold phase 2 for that site. Apply skips those site folders. A request that names only a hold site is refused.
 
 5. Start phase 2. Choose the categories, and optionally one site. When that job is `done`, download the edited drawings and open the 05 **Needs a person** sheet.
 
@@ -107,17 +107,17 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Raw LLDP JSON uploaded on the docs page | The server refuses the upload. Run `prepare_inputs.py` first |
 | Drawing left as `.vsd` | Text can still be read. The blank-icon check is unreliable |
 | Aspose convert without a license | The converted file can look empty |
-| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read. The 03 Summary names that site folder |
+| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read. The 03 Summary names that site folder. Apply skips that site folder |
 | Older file marked `old`, `archive`, `backup`, `decom`, `discom`, `obsolete`, or `outdated` | That path is skipped |
 | Several folders named `Visio D-M-YYYY` | Only the newest date is read |
-| Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP |
+| Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP. A 02a page-review line withholds those thin IPs, and 03 keeps them blank for a hand check |
 | IP and port far from the AP name, or joined only by a long arrow | The compare can attach the wrong IP or port |
 | Hard pair | At least 4 of the 5 name parts must match: site, floor, closet, AP number, and description |
 | Site alias | ST1 and SWS only |
 | Phase 2 | Writes only the fields you select, from the 03 result |
 | Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
 
-Hold phase 2 for a site when the folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set. Mark or remove the older files and run phase 1 again, or limit Apply with `site` or `exclude`.
+Hold phase 2 for a site when the folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set. Mark or remove the older files and run phase 1 again. Apply skips a site folder that still has more than one unmarked drawing.
 
 ## Additional readings
 
@@ -139,10 +139,10 @@ Save `job_id` from the 202 body. Poll until `status` is `done`, then download.
 
 | Code | When |
 |------|------|
-| 400 | Unknown `categories`, `keep_for` and `keep_unit` do not match, or LLDP is not the neighbors Excel |
+| 400 | Unknown `categories`, `keep_for` and `keep_unit` do not match, LLDP is not the neighbors Excel, or the Visio zip is invalid |
 | 401 | `X-API-Key` missing or different from the server `API_KEY` |
 | 404 | This server process does not hold that `job_id` |
-| 409 | Download before `done`, or Apply while the compare job is not ready |
+| 409 | Download before `done`, Apply while the compare job is not ready, or Apply names a site folder that still has more than one unmarked drawing |
 | 500 | A protected call arrived and the server has no `API_KEY` |
 
 ### Phase 1 form
@@ -176,7 +176,7 @@ pip install requests
 python call_api.py --address http://<pc-name>:8000/route --key YOUR_KEY
 ```
 
-`call_api.py` needs the PC name and the `/route` path.
+`call_api.py` needs the PC name and the `/route` path. The default run is phase 1 only. After you review 03, start phase 2 with `--phase apply --compare-job <id>`.
 
 ### Phase 2 form
 
