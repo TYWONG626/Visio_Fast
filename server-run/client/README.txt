@@ -9,7 +9,7 @@ Open PowerShell in this folder and run:
 
   python prepare_inputs.py
 
-Dated copies are written to inputs\by_date. One folder per collection day, with DNAC, NCE, and LLDP inside it. prepare_inputs.py converts an LLDP JSON with the scripts in ..\Server\data.
+Dated copies are written to inputs\by_date. One folder per collection day, with DNAC, NCE, and LLDP inside it. prepare_inputs.py converts an LLDP JSON with the scripts in ..\server\data.
 
 The docs page can upload the four files without call_api.py. To use the script, the server must already be running. YOUR_KEY is the API_KEY from the window that started the server. The key is not stored in call_api.py.
 
