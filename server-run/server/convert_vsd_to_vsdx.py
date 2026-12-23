@@ -55,7 +55,7 @@ ARCHIVE_NAME = re.compile(
 )
 OLD_WORD = re.compile(r"(?i)(?:^|[^A-Za-z0-9])(?:old|archive|backup)(?:[^A-Za-z0-9]|$)")
 MARKED = re.compile(
-    r"\([^)]*(?<![A-Za-z])(?:old|decom\w*|discommission\w*)(?![A-Za-z])[^)]*\)",
+    r"\([^)]*(?<![A-Za-z])(?:old|decom\w*|discom\w*)(?![A-Za-z])[^)]*\)",
     re.I,
 )
 EVAL_MARK = re.compile(r"Evaluation version of Aspose\.Diagram", re.I)
@@ -70,7 +70,7 @@ def retired_reason(text: str) -> str:
         return ""
     if MARKED.search(name):
         return "marked (old) or (decom)"
-    if re.search(r"decom|discommission", name, re.I):
+    if re.search(r"decom|discom", name, re.I):
         return "decommissioned"
     if ARCHIVE_NAME.match(name) or re.search(r"obsolete|outdated", name, re.I) or OLD_WORD.search(name):
         return "old"
