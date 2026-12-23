@@ -5744,7 +5744,7 @@ def _catalog_hit_is_stale(hit: dict) -> bool:
 
 
 def _catalog_coverage_key(cat: dict) -> tuple:
-    """Option B: each catalog row is unique by name + vendor + source slice."""
+    """Each catalog row is unique by name, vendor, source slice, and MAC."""
     name = _s(cat.get("ap_name")).casefold()
     vendor = _s(cat.get("ap_vendor")).casefold().split("(", 1)[0].strip()
     slug = sources_present_slug(
@@ -5753,7 +5753,13 @@ def _catalog_coverage_key(cat: dict) -> tuple:
         in_nce=_s(cat.get("in_NCE")),
         in_lldp=_s(cat.get("in_LLDP")),
     )
-    return (name, vendor, slug)
+    mac = _s(
+        cat.get("mac")
+        or cat.get("DNAC_mac")
+        or cat.get("NCE_mac")
+        or cat.get("LLDP_mac")
+    ).casefold()
+    return (name, vendor, slug, mac)
 
 
 def _prefer_catalog(row: dict | None) -> str:
@@ -5996,17 +6002,39 @@ def _pick_catalog_hit(
 
 
 def _lookup_catalog(
-    by_fold, by_norm, ml, *names: str, vendor: str = "", prefer: str = ""
+    by_fold,
+    by_norm,
+    ml,
+    *names: str,
+    vendor: str = "",
+    prefer: str = "",
+    used_ids: set[int] | None = None,
 ) -> dict | None:
+    conflict_classes = {
+        "split_out_name_ip_mac_conflict",
+        "same_source_name_conflict",
+    }
+
+    def _hits_for(text: str) -> list[dict]:
+        hits = list(by_fold.get(text.casefold()) or [])
+        if not hits:
+            hits = list(by_norm.get(_norm(ml, text)) or [])
+        if used_ids is None or not hits:
+            return hits
+        conflict = any(_s(hit.get("identity_class")) in conflict_classes for hit in hits)
+        if not conflict:
+            return hits
+        unused = [hit for hit in hits if id(hit) not in used_ids]
+        return unused or hits
+
     for name in names:
         text = _s(name)
         if not text:
             continue
-        hit = _pick_catalog_hit(by_fold.get(text.casefold()) or [], vendor, prefer)
+        hit = _pick_catalog_hit(_hits_for(text), vendor, prefer)
         if hit:
-            return hit
-        hit = _pick_catalog_hit(by_norm.get(_norm(ml, text)) or [], vendor, prefer)
-        if hit:
+            if used_ids is not None:
+                used_ids.add(id(hit))
             return hit
     return None
 
@@ -6607,6 +6635,7 @@ def build_report(
 
     keys = list(set(align_by) | set(mod_by) | set(good_by) | set(nm_by))
     decided: dict[tuple, dict] = {}
+    used_catalog_ids: set[int] = set()
     n_keys = len(keys)
     print(f"05 classifying {n_keys} rows", flush=True)
 
@@ -6631,6 +6660,7 @@ def build_report(
                 or (align or {}).get("ap_vendor")
             ),
             prefer=_prefer_catalog(align or action),
+            used_ids=used_catalog_ids,
         )
         dnac_name = _s((action or {}).get("dnac_ap_name") or (catalog or {}).get("ap_name"))
         edit = _find_edit(
@@ -6997,8 +7027,7 @@ def build_report(
             dnac_port=port,
             bucket=miss_bucket,
         )
-        slug = cat_key[2] if len(cat_key) > 2 else ""
-        row["_key"] = ("cat", name.casefold(), vendor.casefold(), slug)
+        row["_key"] = ("cat", *cat_key)
         row["_visio_owner"] = False
         _strip_visio_from_row(row)
         decided[row["_key"]] = row
