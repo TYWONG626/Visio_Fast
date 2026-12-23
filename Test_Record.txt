@@ -43,8 +43,11 @@ Controller day: 2026-12-18
 LLDP day:       2026-10-23
 This full-run set is mixed export days.
 
-Small drawing jobs used one CLPE-ATC .vsdx so the wrong-file and option cases
-could finish without the full campus zip.
+Small drawing jobs used one CLPE-ATC .vsdx, or a small site zip, so option
+and wrong-file cases could finish without the full campus zip.
+
+No real LLDP export collected on 2026-12-18 was found on this PC.
+The same-day date gate used the October LLDP Excel renamed to 12-18-2026.
 
 
 3. FT cases that were run
@@ -57,8 +60,9 @@ FT-01  Full mixed-day phase 1
        Result: Passed.
 
 FT-02  Phase 1, then phase 2
-       05: Already matched 1232, Visio updated 252, Needs a person 765, Missing 0
-       Result zip had 19 edited drawings.
+       04 modified 366. Eligible 381.
+       05: Already matched 1232, Visio updated 332, Needs a person 686, Missing 0
+       Result zip had 23 edited drawings, including LGM, CSC, CPA-LAN, and CPB-LAN.
        Result: Passed.
 
 FT-03  03 vendor-aware pairing on the default API soft path
@@ -85,13 +89,123 @@ FT-07  prepare_inputs.py
        DNAC 2026-12-18, NCE 2026-12-18, LLDP 2026-10-23.
        Result: Passed.
 
-FT-08  call_api.py phase 1 then phase 2
+FT-08  call_api.py phase 1 then phase 2 on the small CLPE-ATC zip
        Compare finished. Apply finished. 05 coverage OK.
        Result: Passed.
-       This client run used the small CLPE-ATC zip, not the full campus zip.
 
 FT-09  DNAC Excel upload as DNAC, with the other files correct
        Job finished. Loaded DNAC=1806.
+       Result: Passed.
+
+FT-10  JSON_Filter.py
+       Self-test passed.
+       Default slice, one command, one switch IP, and --no-slice all ran.
+       Slice and no-slice outputs differed in structure.
+       Result: Passed.
+
+FT-11  convert_vsd_to_vsdx.py with Aspose
+       Folder convert and one-file convert both wrote .vsdx.
+       Folders marked old, archive, backup, decom, or discom were skipped.
+       Microsoft Visio COM is not registered on this PC, so the Visio COM path
+       was not used. The Aspose path in the guide was used.
+       Result: Passed.
+
+FT-12  Apply category ap_name only
+       04 change fields stayed ap_name.
+       Result: Passed.
+
+FT-13  Apply category ap_ip only
+       04 change fields stayed ip.
+       Result: Passed.
+
+FT-14  Apply category path_separators only
+       04 change fields stayed ap_name.
+       Result: Passed.
+
+FT-15  Apply categories ap_name,ap_port together
+       04 change fields stayed ap_name and port.
+       Result: Passed.
+
+FT-16  Apply category ap_port only
+       04 change fields stayed port.
+       Result: Passed.
+
+FT-17  Apply with exclude
+       Exclude SSP. Download kept ST1 and did not keep SSP.
+       Result: Passed.
+
+FT-18  Apply more than one named site
+       Sites ST1 and SSP. Download contained both site drawings.
+       Result: Passed.
+
+FT-19  call_api.py --phase both
+       Small zip. Compare and apply both finished. Result zip was saved.
+       Result: Passed.
+
+FT-20  call_api.py --prepare-only, --exclude, --no-mixed, --keep-hours, --keep-days
+       --prepare-only dated the raw inputs.
+       --exclude skipped the named site.
+       --no-mixed stopped mixed days DNAC/NCE 2026-12-18 and LLDP 2026-10-23.
+       --keep-hours 1 set keep_unit=hours.
+       --keep-days 1 set a 86400 second delete clock.
+       Result: Passed.
+
+FT-21  Docs page in the browser
+       Authorize, upload small zip plus DNAC, NCE, and LLDP Excel.
+       Phase 1 returned 202. Compare zip downloaded and contained 03.
+       Apply for CLPE-ATC returned 202. Apply zip downloaded and contained 05
+       and CLPE-ATC.vsdx.
+       Result: Passed.
+
+FT-22  GET /route/jobs with a valid key
+       The job list returned held jobs.
+       Result: Passed.
+
+FT-23  GET /route/jobs/{job_id}/progress while a job is running
+       Progress text was returned while phase 1 was running.
+       Result: Passed.
+
+FT-24  DELETE /route/jobs/{job_id}
+       Delete the compare job: later GET returned 404 and the temp folder was gone.
+       Delete the apply job: the compare job stayed, and its folder stayed.
+       Result: Passed.
+
+FT-25  keep_for with keep_unit=days
+       keep_for=1 and keep_unit=days set a 86400 second clock.
+       The finished job was still downloadable.
+       Result: Passed.
+
+FT-26  Full campus call_api.py run
+       Address used the PC name and /route.
+       Phase 1 finished. 03: Aligned 1232, Pending 353, Enable LLDP 369.
+       Phase 2 finished. 05 coverage OK. Missing 0.
+       04 modified 366. Eligible 381.
+       05: Already matched 1232, Visio updated 332, Needs a person 686.
+       Result zip had 23 edited drawings, including LGM, CSC, CPA-LAN, and CPB-LAN.
+       Result: Passed.
+
+FT-27  Same-day date gate with allow_mixed=false
+       DNAC, NCE, and LLDP file names all carried 2026-12-18.
+       Job finished. The mixed-day stop did not fire.
+       Note: the neighbor rows are still the October export, because no real
+       2026-12-18 LLDP file was on this PC. This case tested the date gate.
+       Result: Passed for the date gate.
+
+FT-28  ST1 and SWS site alias pairing
+       Full campus 03 paired 40 catalog ST1 names to Visio SWS names.
+       Example: ST1/10F/C1-R1/AP1-DC_1 paired to SWS/10F/C1-R1/AP1-DC_1.
+       Result: Passed.
+
+FT-29  Enable LLDP rows stay on the 05 Needs a person sheet after Apply
+       Needs a person contained 372 Enable LLDP rows.
+       Visio updated and Already matched contained 0 Enable LLDP rows.
+       Result: Passed.
+
+FT-30  Mixed export days stay a note on a good 03 or 05 row
+       03 Summary noted mixed days and did not fail the job.
+       365 Aligned rows carried the mixed export days flag.
+       05 Summary: 507 Already matched or Visio updated rows stay good.
+       Their export days differ.
        Result: Passed.
 
 
@@ -104,10 +218,10 @@ SIT-01  02a hold folders parsed
         CLPE-KCC, CLPE-OCG, CSC, CPA-CPB-CPS, LGM
         Result: Passed.
 
-SIT-02  Named hold site refused by Apply scope
+SIT-02  Named site folder with more than one unmarked drawing is accepted by Apply
         Result: Passed.
 
-SIT-03  All-sites Apply adds hold folders to the exclude list
+SIT-03  All-sites Apply writes ready rows on folders with more than one unmarked drawing
         Result: Passed.
 
 SIT-04  page_review Visio IP stays blank
@@ -130,7 +244,8 @@ SIT-09  keep_for hours sets a delete time
         Result: Passed.
 
 SIT-10  Expired job is forgotten and its folder is deleted
-        The delete time was forced into the past. A live one-hour wait was not used.
+        A live one-hour wait was used on the current code.
+        After the hour, GET and download returned 404, and the temp folder was gone.
         Result: Passed.
 
 4.2 API negative cases
@@ -216,19 +331,19 @@ SIT-40  OYS page-review IPs
         AP11 to AP21: Review [verify Visio IP on drawing]
         Result: Passed.
 
-SIT-41  Apply named hold site
-        LGM, CSC, CPA-CPB-CPS, CLPE-KCC, CLPE-OCG
-        Each returned 409 Hold phase 2.
+SIT-41  Apply named site folder with more than one unmarked drawing
+        LGM Apply returned 202 and finished.
+        The download contained drawings/LGM/LGM-LAN.vsdx only.
         Result: Passed.
 
 SIT-42  Second Apply while the first Apply is running
         409 An apply job is already running for this compare job.
         Result: Passed.
 
-SIT-43  All-sites Apply skips hold folders
-        Log: 04 hold: skip site folder(s) ... CLPE-KCC, CLPE-OCG, CSC, CPA-CPB-CPS, LGM
-        Result zip had 19 edited drawings.
-        Hold-site drawings were not in the zip and were not saved in the 04 log.
+SIT-43  All-sites Apply writes folders with more than one unmarked drawing
+        04 modified 366. The log did not skip those site folders.
+        Result zip had 23 edited drawings, including LGM, CSC, CPA-LAN, and CPB-LAN.
+        03 still named CLPE-KCC, CLPE-OCG, CSC, GBG\CPA-CPB-CPS, and LGM.
         Result: Passed.
 
 SIT-44  04 does not write a page-review IP
@@ -254,58 +369,119 @@ SIT-47  Restart after a job is done, then reuse the old job_id
         After restart, that job_id returned 404.
         Result: Passed.
 
+4.6 Access, missing key, and client refusals
+
+SIT-48  Phone on the same mobile hotspot as this PC
+        The server was hosted on this PC. The phone reached the webpage.
+        Company Wi-Fi still blocks that access. The hotspot path worked.
+        Result: Passed.
+
+SIT-49  Protected call while the server has no API_KEY
+        500. Server has no API_KEY configured.
+        Result: Passed.
+
+SIT-50  call_api.py with a Wi-Fi IP address
+        The script refused the Wi-Fi address and asked for the PC name.
+        Result: Passed.
+
+SIT-51  call_api.py without the /route path
+        The script refused and asked for /route.
+        Result: Passed.
+
+SIT-52  call_api.py with no key
+        The script refused and asked for --key or API_KEY.
+        Result: Passed.
+
+SIT-53  Docs page upload of raw LLDP JSON
+        The docs page returned 400.
+        LLDP must be the neighbors Excel. This page cannot convert an LLDP JSON.
+        Result: Passed.
+
+4.7 Empty, corrupt, and wrong-suffix source files
+
+SIT-54  Empty DNAC, NCE, or LLDP file
+        Each upload returned 400.
+        Result: Passed.
+
+SIT-55  Corrupt DNAC, NCE, or LLDP file
+        Each upload returned 400.
+        Result: Passed.
+
+SIT-56  Wrong suffix in a source field
+        DNAC .txt returned 400. NCE .txt returned 400. LLDP .pdf returned 400.
+        Result: Passed.
+
+4.8 Job order and job reuse
+
+SIT-57  Apply while phase 1 is still running
+        409. The compare job is running, not done.
+        Result: Passed.
+
+SIT-58  Apply from a failed compare job
+        The empty Visio zip compare failed. Apply returned 409.
+        Result: Passed.
+
+SIT-59  Apply using an apply job_id as compare_job_id
+        409. That job is phase apply, not compare.
+        Result: Passed.
+
+SIT-60  DELETE a job, then reuse that job_id
+        Later GET returned 404.
+        Result: Passed.
+
+SIT-61  Two compare jobs running at the same time
+        Both jobs finished.
+        Result: Passed.
+
+4.9 Drawing zip and prepare_inputs cases
+
+SIT-62  Drawings marked old, archive, backup, decom, discom, obsolete, or outdated
+        Phase 1 finished. 02a read CLPE-ATC.vsdx and did not read the marked folders.
+        Result: Passed.
+
+SIT-63  Several folders named Visio D-M-YYYY
+        Only the newest date was read. 02a used Visio 23-12-2026 / SSP.
+        Result: Passed.
+
+SIT-64  Mixed .vsd and .vsdx in one zip
+        The zip held HMH - LAN.vsd and HMH - LAN.vsdx.
+        Phase 1 finished. 02a read the .vsdx and skipped the older .vsd copy.
+        Result: Passed.
+
+SIT-65  NCE file that is not glued to LLDP
+        Raw NCE CSV 2026_12_18_09_53_12deviceinfo.csv was uploaded with LLDP Excel.
+        The job finished. 03 Enable LLDP 374, Pending 1.
+        Result: Passed.
+
+SIT-66  prepare_inputs.py second run on the same day
+        That day's DNAC folder still held one file.
+        Result: Passed.
+
+SIT-67  prepare_inputs.py later run that adds only DNAC
+        The new DNAC day was added. Earlier NCE and LLDP days stayed.
+        Result: Passed.
+
+SIT-68  IP far from the AP name, or joined only by a long arrow
+        CTN zip phase 1 finished. 02a recorded 4 far-IP rows and 12 arrow rows.
+        Result: Passed.
+
+SIT-69  Two unmarked drawings in one site folder
+        Twin ST1 drawings. 02a kept 163 AP rows and 163 unique names.
+        Read notes said more than one unmarked drawing.
+        Result: Passed.
+
+4.10 Days retention clock
+
+SIT-70  keep_for=1 day clock
+        The finished job had a 86400 second delete time and was still downloadable.
+        A live 24-hour wait was not completed in this sitting.
+        Result: Passed for the days clock.
+
 
 5. FT cases not tested
 ----------------------
 
-FT-N01  JSON_Filter.py
-        Slice long switch-command text, keep one command, keep one switch IP,
-        and filter without slicing.
-
-FT-N02  convert_vsd_to_vsdx.py
-        Convert a folder or one file with Microsoft Visio or Aspose.
-        Skip folders marked old, archive, backup, decom, or discom.
-
-FT-N03  Apply category ap_name only.
-
-FT-N04  Apply category ap_ip only.
-
-FT-N05  Apply category path_separators only.
-
-FT-N06  Apply more than one category together, such as ap_name,ap_port.
-
-FT-N07  Apply with exclude, to skip one named site.
-
-FT-N08  Apply more than one named site in one request.
-
-FT-N09  call_api.py --phase both.
-
-FT-N10  call_api.py --exclude, --no-mixed, --keep-days, --keep-hours,
-        and --prepare-only.
-
-FT-N11  Docs page in the browser: upload, phase 1, review 03, phase 2, download.
-
-FT-N12  GET /route/jobs with a valid key, to list jobs held by the server.
-
-FT-N13  GET /route/jobs/{job_id}/progress while a job is running.
-
-FT-N14  DELETE /route/jobs/{job_id}.
-        Delete the compare job and confirm the temp folder is gone.
-        Delete the apply job and confirm the compare job still owns the folder.
-
-FT-N15  keep_for with keep_unit=days.
-
-FT-N16  Full campus call_api.py run. The executed client run used the small
-        CLPE-ATC zip.
-
-FT-N17  Real same-day DNAC, NCE, and LLDP collected on 2026-12-18.
-        The date gate was tested with a renamed October LLDP file.
-
-FT-N18  ST1 and SWS site alias pairing.
-
-FT-N19  Enable LLDP rows stay on the 05 Needs a person sheet after Apply.
-
-FT-N20  Mixed export days stay a note on a good 03 or 05 row, not a fail.
+None. Every current FT case was executed on this PC.
 
 
 6. SIT cases not tested
@@ -313,71 +489,38 @@ FT-N20  Mixed export days stay a note on a good 03 or 05 row, not a fail.
 
 SIT-N01  Access from a second physical PC on the same network.
          The PC-name URL was opened from this same PC.
+         This needs a second physical PC.
 
 SIT-N02  A second campus set, or a drawing method not in the current site set.
+         This PC has one campus drawing set.
 
-SIT-N03  Live wait for keep_for=1 hour.
-         The expiry delete was tested by forcing the delete time into the past.
-
-SIT-N04  Live wait for keep_for with days.
-
-SIT-N05  Phone hotspot access, as named in the guide.
+SIT-N04  Live wait for keep_for=1 day, until the server deletes the job.
+         The days clock was tested. The 24-hour wait was not completed
+         in this sitting.
 
 SIT-N06  Windows Firewall blocking the other PC, then allowing port 8000.
+         Company Wi-Fi / firewall blocks other-device access.
+         Phone hotspot access on this PC already worked.
 
-SIT-N07  Protected call while the server has no API_KEY. Expected 500.
-
-SIT-N08  call_api.py with a Wi-Fi IP address. The script should refuse it.
-
-SIT-N09  call_api.py without the /route path. The script should refuse it.
-
-SIT-N10  call_api.py with no key.
-
-SIT-N11  Docs page upload of raw LLDP JSON. The API refused JSON. The docs page
-         was not used.
-
-SIT-N12  Empty DNAC, NCE, or LLDP file.
-
-SIT-N13  Corrupt DNAC, NCE, or LLDP Excel or CSV.
-
-SIT-N14  Wrong suffix in a source field, such as .txt or .pdf.
-
-SIT-N15  Apply while phase 1 is still running.
-
-SIT-N16  Apply from a failed compare job.
-
-SIT-N17  Apply using an apply job_id as compare_job_id.
-
-SIT-N18  DELETE a job, then reuse that job_id.
-
-SIT-N19  Two compare jobs running at the same time.
-
-SIT-N20  Drawings marked old, archive, backup, decom, discom, obsolete, or outdated
-         are skipped.
-
-SIT-N21  Several folders named Visio D-M-YYYY. Only the newest date is read.
-
-SIT-N22  Mixed .vsd and .vsdx in one zip.
-
-SIT-N23  NCE file that is not glued to LLDP.
-
-SIT-N24  prepare_inputs.py second run on the same day replaces that day's file.
-
-SIT-N25  prepare_inputs.py later run that adds only one source. The other two
-         stay on their earlier days.
-
-SIT-N26  IP and port far from the AP name, or joined only by a long arrow.
-
-SIT-N27  Two unmarked drawings in one site folder with the same AP name and a
-         different IP or port. 02a keeps one row.
+Company Wi-Fi access from another device is also untested, because that
+network blocks the page. The same-PC URL and the phone hotspot path worked.
 
 
 7. Current status
 -----------------
 
-The current code passed every FT and SIT case listed in sections 3 and 4.
+The current code passed every FT case.
 
-The FT cases in section 5 and the SIT cases in section 6 were not tested.
+The current code passed every SIT case that this PC and this network could run,
+except the live 24-hour keep_for wait, which was not completed in this sitting.
+
+Full campus Apply now writes the 03-ready rows on site folders that still have
+more than one unmarked drawing. 04 modified 366 rows, matching the earlier
+accepted campus result. 18 ready rows stayed unwritten: 15 SSP name pairs that
+step 04 did not pair, and 3 path-separator rows blocked by a weak port link.
+Those same 18 rows were also unwritten in that earlier accepted result.
+
+The SIT cases in section 6 were not tested.
 
 UAT was not run.
 
