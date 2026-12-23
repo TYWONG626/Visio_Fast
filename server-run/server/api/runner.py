@@ -261,12 +261,6 @@ def _safe_extract_zip(visio_zip: Path, drawings_dir: Path) -> None:
         zf.extractall(drawings_dir)
 
 
-def _hold_site_folders(work_dir: Path) -> list[str]:
-    from visio_site_scope import hold_site_folders_from_02a
-
-    return hold_site_folders_from_02a(work_dir / "Results" / "02a_Visio_Inventory.xlsx")
-
-
 def _layout_inputs(
     work_dir: Path,
     visio_zip: Path,
@@ -389,23 +383,7 @@ def start_apply_job(
             f"compare job {compare_job_id} is {parent.status}, not done"
         )
 
-    hold_folders = _hold_site_folders(parent.work_dir)
-    hold_fold = {name.casefold() for name in hold_folders}
-    requested = [str(item).strip() for item in (sites or []) if str(item).strip()]
-    blocked = [name for name in requested if name.casefold() in hold_fold]
-    if blocked:
-        raise ValueError(
-            "Hold phase 2 for "
-            + ", ".join(blocked)
-            + ". That site folder still has more than one unmarked drawing. "
-            "Mark or remove the older drawing and run phase 1 again."
-        )
     merged_excludes = list(excludes or [])
-    seen_ex = {str(item).strip().casefold() for item in merged_excludes if str(item).strip()}
-    for folder in hold_folders:
-        if folder.casefold() not in seen_ex:
-            merged_excludes.append(folder)
-            seen_ex.add(folder.casefold())
 
     job_id = uuid.uuid4().hex[:12]
     job = Job(job_id, parent.work_dir, phase="apply")
