@@ -1767,7 +1767,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         hold = summary.cell(
             row_i,
             1,
-            "Hold phase 2 for those sites. Mark or remove the older drawing and run phase 1 again.",
+            "Those site folders still have more than one unmarked drawing. Mark or remove the older drawing when you can. Apply still writes the ready rows on the drawings that were read.",
         )
         hold.alignment = Alignment(wrap_text=True, vertical="top")
         summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)

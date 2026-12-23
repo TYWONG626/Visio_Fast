@@ -366,8 +366,6 @@ def main(argv: list[str] | None = None) -> int:
     global _FILE_FILTER, _SITE_FILTERS, _SITE_EXCLUDES, _WITH_STANDARDIZE, _FIX_CATEGORIES, _COMPARE_XLSX_FOR_03
 
     from visio_site_scope import (
-        apply_hold_site_scope,
-        hold_site_folders_from_02a,
         peel_site_shorthand_flags,
         resolve_site_scope,
     )
@@ -454,18 +452,6 @@ def main(argv: list[str] | None = None) -> int:
         list(pre_args.exclude or []) + exclude_shorthand,
         all_sites=bool(pre_args.all_sites),
     )
-    hold_folders = hold_site_folders_from_02a(
-        Path(pre_args.results_dir) / "02a_Visio_Inventory.xlsx"
-    )
-    if hold_folders:
-        print(
-            "04 hold: skip site folder(s) with more than one unmarked drawing: "
-            + ", ".join(hold_folders),
-            flush=True,
-        )
-        _SITE_EXCLUDES = apply_hold_site_scope(
-            _SITE_FILTERS, _SITE_EXCLUDES, hold_folders
-        )
     _WITH_STANDARDIZE = bool(pre_args.with_standardize)
     _FIX_CATEGORIES = set()
     if pre_args.all:
@@ -522,6 +508,33 @@ def main(argv: list[str] | None = None) -> int:
         buckets["skipped"] = skipped
         return buckets
 
+    def _mask_apply_categories(buckets: dict, categories: set[str]) -> dict:
+        """Keep a selected row, but write only the requested name/IP/port fields."""
+        if not categories or "all" in categories:
+            return buckets
+        allow_name = bool(categories & {"ap_name", "path_separators"})
+        allow_port = "ap_port" in categories
+        allow_ip = "ap_ip" in categories
+        kept: list[dict] = []
+        skipped = list(buckets.get("skipped") or [])
+        for row in buckets.get("apply") or []:
+            out = dict(row)
+            if not allow_name:
+                out["will_edit_ap"] = False
+            if not allow_port:
+                out["will_edit_port"] = False
+            if not allow_ip:
+                out["will_edit_ip"] = False
+            if out.get("will_edit_ap") or out.get("will_edit_port") or out.get("will_edit_ip"):
+                kept.append(out)
+            else:
+                skipped.append(
+                    _skip_msg(out, "selected Apply category has no remaining text edit")
+                )
+        buckets["apply"] = kept
+        buckets["skipped"] = skipped
+        return buckets
+
     def classify_wrapped(all_results, K):
         buckets = orig_classify(all_results, K)
         if _WITH_STANDARDIZE:
@@ -538,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
             fix_index = load_03_fix_index(gate_path)
             if _FIX_CATEGORIES:
                 buckets = filter_buckets_by_03(buckets, fix_index, _FIX_CATEGORIES)
+                buckets = _mask_apply_categories(buckets, _FIX_CATEGORIES)
             else:
                 from visio_fix_03 import row_glued_ip_ready
 

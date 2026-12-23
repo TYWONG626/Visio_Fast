@@ -10786,7 +10786,7 @@ def current_drawings(folder: Path) -> tuple[list[Path], list[str]]:
                     shown = directory
                 notes.append(
                     f"{shown}: more than one unmarked drawing ({len(vsdx)} files). "
-                    "Hold phase 2 for this site."
+                    "Apply still writes the ready rows on the drawings that were read."
                 )
             if vsd:
                 notes.append(f"{directory.name}: skipped {len(vsd)} older .vsd copy file(s)")
