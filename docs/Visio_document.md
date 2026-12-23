@@ -89,7 +89,7 @@ A second run on the same day replaces that day's file. If a later run adds only 
 
 3. Open the docs page. Click **Authorize** and paste the server key. Upload `visio.zip` and the three files printed by `prepare_inputs.py`. Start phase 1.
 
-4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply. If Summary names a site folder with more than one unmarked drawing, hold phase 2 for that site. Apply skips those site folders. A request that names only a hold site is refused.
+4. When `status` is `done`, download the zip. Review `03_Catalog_vs_Visio_Compare.xlsx` before Apply. If Summary names a site folder with more than one unmarked drawing, review that folder. Apply still writes the ready rows on the drawings that were read.
 
 5. Start phase 2. Choose the categories, and optionally one site. When that job is `done`, download the edited drawings and open the 05 **Needs a person** sheet.
 
@@ -107,7 +107,7 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Raw LLDP JSON uploaded on the docs page | The server refuses the upload. Run `prepare_inputs.py` first |
 | Drawing left as `.vsd` | Text can still be read. The blank-icon check is unreliable |
 | Aspose convert without a license | The converted file can look empty |
-| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read. The 03 Summary names that site folder. Apply skips that site folder |
+| Several unmarked `.vsdx` files in one site folder | Every unmarked file is read. `version 1` or `copy` is still read. The 03 Summary names that site folder. Apply still writes the ready rows on the drawings that were read |
 | Older file marked `old`, `archive`, `backup`, `decom`, `discom`, `obsolete`, or `outdated` | That path is skipped |
 | Several folders named `Visio D-M-YYYY` | Only the newest date is read |
 | Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP. A 02a page-review line withholds those thin IPs, and 03 keeps them blank for a hand check |
@@ -117,7 +117,7 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Phase 2 | Writes only the fields you select, from the 03 result |
 | Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
 
-Hold phase 2 for a site when the folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set. Mark or remove the older files and run phase 1 again. Apply skips a site folder that still has more than one unmarked drawing.
+When a site folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set, review that site. Mark or remove the older files when you can. Apply still writes the ready rows on the drawings that were read. A page-review IP stays blank until a person checks the drawing.
 
 ## Additional readings
 
@@ -142,7 +142,7 @@ Save `job_id` from the 202 body. Poll until `status` is `done`, then download.
 | 400 | Unknown `categories`, `keep_for` and `keep_unit` do not match, LLDP is not the neighbors Excel, or the Visio zip is invalid |
 | 401 | `X-API-Key` missing or different from the server `API_KEY` |
 | 404 | This server process does not hold that `job_id` |
-| 409 | Download before `done`, Apply while the compare job is not ready, or Apply names a site folder that still has more than one unmarked drawing |
+| 409 | Download before `done`, or Apply while the compare job is not ready |
 | 500 | A protected call arrived and the server has no `API_KEY` |
 
 ### Phase 1 form
