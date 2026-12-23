@@ -6652,6 +6652,12 @@ def build_report(
         story = _story(story_action, edit, ml, port)
         if not story["catalog"]:
             story["catalog"] = dnac_name
+        # A 04 row can omit the Visio name when that site or category was not
+        # edited. Keep the 03 Visio name so the report still covers that shape.
+        if not _s(story.get("before_name")):
+            story["before_name"] = _visio_name(align) or _visio_name(story_action)
+            if story["before_name"] and not _s(story.get("name_after")):
+                story["name_after"] = story["before_name"]
         bucket = _s((align or {}).get("alignment_bucket"))
         vis_hit = None
         visio_owner = _row_visio_owner(

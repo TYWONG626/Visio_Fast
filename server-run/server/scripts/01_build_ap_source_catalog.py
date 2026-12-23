@@ -103,9 +103,35 @@ def _table_rows(path: Path) -> list[dict]:
     return csv_dicts(path)
 
 
+def _dnac_rows(path: Path) -> list[dict]:
+    """Read a DNAC Devices CSV, or the first sheet of a DNAC Excel export."""
+    suffix = path.suffix.casefold()
+    if suffix in {".xlsx", ".xlsm"}:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(path, read_only=True, data_only=True)
+        try:
+            sheet = wb[wb.sheetnames[0]]
+            rows = sheet.iter_rows(values_only=True)
+            header = [clean(cell) for cell in next(rows, [])]
+            out = []
+            for row in rows:
+                if not row or all(cell is None or clean(cell) == "" for cell in row):
+                    continue
+                item = {}
+                for key, value in zip(header, row):
+                    if key:
+                        item[key] = value
+                out.append(item)
+            return out
+        finally:
+            wb.close()
+    return csv_dicts(path)
+
+
 def load_dnac(path: Path) -> list[dict]:
     out = []
-    for row in csv_dicts(path):
+    for row in _dnac_rows(path):
         name = clean(row.get("Device Name") or "")
         family = clean(row.get("Device Family") or "")
         if family and "AP" not in family.upper() and not looks_like_ap_name(name):
@@ -1038,6 +1064,12 @@ def main(argv=None) -> int:
         if path is None:
             print(f"Missing {label} input file")
             return 1
+    from source_files import source_upload_error
+
+    source_error = source_upload_error(Path(dnac_p), Path(nce_p), Path(lldp_p))
+    if source_error:
+        print(source_error)
+        return 1
     from source_manifest import build_source_manifest, write_source_manifest
 
     manifest = build_source_manifest(
