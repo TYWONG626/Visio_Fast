@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -47,6 +48,11 @@ from .runner import (
     Job, cleanup_job, get_job, list_jobs,
     start_apply_job, start_compare_job,
 )
+
+_LIB = Path(__file__).resolve().parent.parent / "lib"
+if str(_LIB) not in sys.path:
+    sys.path.insert(0, str(_LIB))
+from source_files import source_upload_error
 
 
 @asynccontextmanager
@@ -215,6 +221,11 @@ async def run_to_compare(
                 "Run prepare_inputs.py first. This page cannot convert an LLDP JSON."
             ),
         )
+    source_error = source_upload_error(dnac_path, nce_path, lldp_path)
+    if source_error:
+        import shutil
+        shutil.rmtree(upload_dir, ignore_errors=True)
+        raise HTTPException(status_code=400, detail=source_error)
     amount, unit = _retention(keep_for, keep_unit)
     try:
         try:
