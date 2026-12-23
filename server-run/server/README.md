@@ -503,5 +503,5 @@ Returns `202` with a new `job_id`. Poll until `done`, then download. The apply z
 - The compare job's folder stays until you delete it, or until `keep_for` runs out after the job finishes. Do not delete the compare job before the apply download has finished.
 - The pipeline runs as a subprocess with `cwd` set to a temp dir, so it never touches your real `data/` or `drawings/`.
 - Jobs are stored in memory; one server instance only. Restart loses in-flight jobs.
-- Apply skips a site folder that 02a marked with more than one unmarked drawing. A request that names only that folder is refused.
+- Apply writes ready rows on a site folder that 02a marked with more than one unmarked drawing. The 03 Summary still names that folder.
 - A 02a page-review row keeps a blank Visio IP in 03 and 05 until a person checks the page. Step 05 Person action is Check Visio IP on the drawing.
