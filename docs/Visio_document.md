@@ -49,7 +49,7 @@ The 05 workbook has five sheets:
 | Sheet | Meaning |
 |-------|---------|
 | Summary | Counts, and a note when export days differ |
-| Needs a person | Work list. Person action is the short job. Why states the reason. A withheld Visio IP asks you to check the IP on the drawing |
+| Needs a person | Work list. Person action is the short job. Why states the reason. A withheld Visio IP asks you to check the IP on the drawing. A Pending row that step 04 refused stays here, and Why says the write failed and names the step 04 skip reason |
 | Visio updated | A pending or soft-name write that stayed |
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
