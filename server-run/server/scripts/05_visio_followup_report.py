@@ -15,6 +15,8 @@ and reports the same kind of finding. Each AP is on one sheet.
   Needs a person
       Enable LLDP, and every other 03 bucket. A failed or skipped write
       stays here. Person action is the short job. Why states the reason.
+      A Pending row that step 04 refused says the write failed and names
+      the step 04 skip reason.
 
 Output
 ------
@@ -5592,6 +5594,9 @@ def _row_from(
         "_story_bucket": _s(
             (align or {}).get("bucket") or (align or {}).get("story_bucket")
         ),
+        "_skip_reason": _s(
+            (action or {}).get("skip_reason") or story.get("skip_reason")
+        ),
         "_align_bucket": _s(bucket),
         "_pair_method": _s(
             story.get("visio_pair_method")
@@ -6678,6 +6683,8 @@ def build_report(
             story_action["visio_switch"] = _s((align or {}).get("visio_switch"))
         if not _s(story_action.get("dnac_switch")):
             story_action["dnac_switch"] = _s((align or {}).get("dnac_switch"))
+        if nm and not _s(story_action.get("skip_reason")):
+            story_action["skip_reason"] = _s(nm.get("skip_reason"))
         port = _trusted_neighbor_port(story_action, align, catalog)
         story = _story(story_action, edit, ml, port)
         if not story["catalog"]:
@@ -9759,6 +9766,9 @@ def _why_reason(row: dict) -> str:
     if "soft name" in story.casefold() or "soft port" in story.casefold():
         return "Soft name was not selected, so the Visio text was not changed."
     if story.startswith("Pending to modify"):
+        skip = _s(row.get("_skip_reason") or row.get("skip_reason")).rstrip(".")
+        if skip and not _write_succeeded(row):
+            return f"Failed to modify Visio due to: {skip}."
         if _write_failed(row):
             return "Step 04 did not keep the Visio text."
         return "Step 04 did not write this Visio text."
