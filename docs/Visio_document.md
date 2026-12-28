@@ -114,6 +114,8 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | IP and port far from the AP name, or joined only by a long arrow | The compare can attach the wrong IP or port |
 | Hard pair | At least 4 of the 5 name parts must match: site, floor, closet, AP number, and description |
 | Site alias | ST1 and SWS only |
+| Source identity | If DNAC, NCE, and LLDP on one catalog row disagree on MAC, IP, or AP name, step 03 marks `Review [DNAC/NCE/LLDP identity differs]`. Case and separator differences stay accepted. Step 04 and step 05 do not modify those drawings |
+| Modify counts | 03 Pending, 03 visio_fix_ready, 04 Modified, and 05 Visio updated are different counts. The 03, 04, and 05 Summaries print the split. A Pending row whose Visio port link is weak stays Pending, `visio_fix_ready=no`, and 05 asks a person to change the Visio name by hand |
 | Phase 2 | Writes only the fields you select, from the 03 result |
 | Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
 
