@@ -1383,7 +1383,11 @@ MAIN_03_BANNER_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "prior_run_at",
         ),
     ),
-    ("Which AP (catalog ↔ Visio)", "7F7F7F", ("dnac_ap_name", "visio_ap_name", "paired")),
+    (
+        "Which AP (catalog ↔ Visio)",
+        "7F7F7F",
+        ("dnac_ap_name", "DNAC_name", "NCE_name", "LLDP_name", "visio_ap_name", "paired"),
+    ),
     (
         "Up or down (controllers & LLDP)",
         "7030A0",
@@ -1406,12 +1410,21 @@ MAIN_03_BANNER_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     (
         "IP addresses",
         "2E75B6",
-        ("trusted_ip", "visio_ip", "DNAC_ip", "NCE_ip", "LLDP_ip"),
+        (
+            "trusted_ip",
+            "visio_ip",
+            "DNAC_ip",
+            "NCE_ip",
+            "LLDP_ip",
+            "DNAC_mac",
+            "NCE_mac",
+            "LLDP_mac",
+        ),
     ),
     (
         "Ports on drawing vs catalog",
         "808000",
-        ("dnac_port", "visio_port", "port_status", "lldp_contradiction"),
+        ("dnac_port", "visio_port", "port_status", "lldp_contradiction", "source_identity_mismatch"),
     ),
     (
         "Migration twin",
@@ -1569,6 +1582,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         STORY_PENDING_VISIO,
         STORY_REVIEW,
         STORY_REVIEW_STATUS_SPLIT,
+        STORY_REVIEW_SOURCE_IDENTITY,
         STORY_SOFT_NAME_AND_PORT,
         STORY_SOFT_NAME_PAIR,
         STORY_SOFT_VISIO_PORT,
@@ -1598,6 +1612,9 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         "delta_port",
         "prior_run_at",
         "dnac_ap_name",
+        "DNAC_name",
+        "NCE_name",
+        "LLDP_name",
         "visio_ap_name",
         "paired",
         "controller_status",
@@ -1615,10 +1632,14 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         "DNAC_ip",
         "NCE_ip",
         "LLDP_ip",
+        "DNAC_mac",
+        "NCE_mac",
+        "LLDP_mac",
         "dnac_port",
         "visio_port",
         "port_status",
         "lldp_contradiction",
+        "source_identity_mismatch",
         "migration_with",
         "place_match",
         "description_note",
@@ -1669,6 +1690,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         ("Review shared IP mig", STORY_SHARED_IP_MIGRATION_LIVE),
         ("Review weak link", STORY_REVIEW_WEAK_GLUE),
         ("Review status split", STORY_REVIEW_STATUS_SPLIT),
+        ("Review source identity", STORY_REVIEW_SOURCE_IDENTITY),
         ("Aligned", STORY_ALIGNED),
         ("Pending Visio edit", STORY_PENDING_VISIO),
         ("Soft name pair", STORY_SOFT_NAME_PAIR),
@@ -1803,6 +1825,27 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         summary.cell(row_i, 1, "Rows flagged visio_fix_ready")
         summary.cell(row_i, 2, vready)
         row_i += 1
+        pending_ready = int(result.get("visio_fix_ready_pending") or 0)
+        pending_count = int(result.get("pending_count") or 0)
+        pending_not_ready = int(result.get("pending_not_ready_count") or 0)
+        ready_other = result.get("visio_fix_ready_other") or {}
+        summary.cell(row_i, 1, "Pending to modify in Visio")
+        summary.cell(row_i, 2, pending_count)
+        row_i += 1
+        summary.cell(row_i, 1, "  Pending and visio_fix_ready")
+        summary.cell(row_i, 2, pending_ready)
+        row_i += 1
+        summary.cell(row_i, 1, "  Pending, step 04 will not write")
+        summary.cell(row_i, 2, pending_not_ready)
+        row_i += 1
+        other_total = sum(int(v or 0) for v in ready_other.values())
+        summary.cell(row_i, 1, "  visio_fix_ready, bucket is not Pending")
+        summary.cell(row_i, 2, other_total)
+        row_i += 1
+        for bucket_name, count in sorted(ready_other.items()):
+            summary.cell(row_i, 1, f"    {bucket_name}")
+            summary.cell(row_i, 2, int(count or 0))
+            row_i += 1
         for label, key in (
             ("ap_name", "ap_name"),
             ("ap_ip", "ap_ip"),

@@ -147,6 +147,7 @@ CODE_REACH_SPLIT = "Needs a person — one source up, one source down"
 CODE_MAC_CONFLICT = "Needs a person — wire MAC differs from controller"
 CODE_MAC_VERIFIED = "Confirmed by MAC — wire MAC matches controller"
 CODE_IDENTITY_SPLIT = "Needs a person — same name, different IP/MAC"
+CODE_SOURCE_IDENTITY = "Needs a person — DNAC/NCE/LLDP MAC, IP, or name differ"
 CODE_SAME_SOURCE_DUP = "Needs a person — same name repeated in one source"
 
 # Excel "IP vs trusted source" values (readable for any reader)
@@ -4252,6 +4253,7 @@ _ISSUE_ACTION_PRIORITY: list[tuple[str, str]] = [
     (CODE_MAC_CONFLICT, "Wire MAC differs — check AP on-site"),
     (CODE_SAME_SOURCE_DUP, "Same name, different IP/MAC — DNAC/LLDP/NCE repeated record"),
     (CODE_IDENTITY_SPLIT, "Same name, different IP/MAC — review both records"),
+    (CODE_SOURCE_IDENTITY, "DNAC/NCE/LLDP identity differs — do not modify Visio"),
     (CODE_SAME_IP_REPLACE, NS_SHARED_IP_OBSOLETE),
     (CODE_DELETE_OLD_DNAC, "Cisco→Huawei migration, numbering issue"),
     (CODE_AP_DOWN, "AP not up — check controller before adding"),
@@ -5262,6 +5264,25 @@ def _issues_for(
     # Up sources with different IPs stay open even after a trusted IP was written.
     if _s(story.get("ip_source_split")) and CODE_IP_SOURCES_DIFFER not in issues:
         issues.append(CODE_IP_SOURCES_DIFFER)
+    # DNAC/NCE/LLDP disagree on MAC, IP, or name: keep Visio unchanged.
+    story_bucket = _s(story.get("story_bucket") or story.get("_story_bucket") or story.get("bucket"))
+    if (
+        _s(story.get("source_identity_mismatch"))
+        or story_bucket.startswith("Review [DNAC/NCE/LLDP identity differs")
+    ):
+        drop = {
+            CODE_FINISHED_MATCH,
+            CODE_FINISHED_UPDATED,
+            CODE_PORT_DIFF,
+            CODE_IP_DIFF,
+            CODE_REVIEW,
+            CODE_UNREACHABLE,
+            CODE_NOT_APPLIED,
+            CODE_ADD,
+            CODE_AP_DOWN,
+        }
+        issues = [code for code in issues if code not in drop and code != CODE_SOURCE_IDENTITY]
+        issues.insert(0, CODE_SOURCE_IDENTITY)
     # Wire MAC matches no controller MAC: nothing about this AP is trusted.
     if _s(story.get("mac_conflict")):
         drop = {
@@ -5564,6 +5585,15 @@ def _row_from(
         "Neighbor port": shown_port,
         "_cat_name": _s((catalog or {}).get("ap_name")),
         "_cat_name_from": _s((catalog or {}).get("name_source")),
+        "_dnac_name": _s(
+            (catalog or {}).get("DNAC_name") or (align or {}).get("DNAC_name")
+        ),
+        "_nce_name": _s(
+            (catalog or {}).get("NCE_name") or (align or {}).get("NCE_name")
+        ),
+        "_lldp_name": _s(
+            (catalog or {}).get("LLDP_name") or (align or {}).get("LLDP_name")
+        ),
         "_cat_ip": _s(story.get("trusted_ip")),
         "_cat_ip_from": _s(story.get("trusted_ip_from")),
         "_cat_port": shown_port,
@@ -5597,6 +5627,13 @@ def _row_from(
             story.get("visio_pair_method")
             or (action or {}).get("visio_pair_method")
             or (action or {}).get("pair_method")
+            or (align or {}).get("visio_pair_method")
+            or (align or {}).get("pair_method")
+        ),
+        "_skip_reason": _s(
+            (action or {}).get("skip_reason")
+            or story.get("skip_reason")
+            or (align or {}).get("visio_fix_note")
         ),
         "_review_tag": _s(
             story.get("link_review_tag") or (action or {}).get("link_review_tag")
@@ -6748,6 +6785,8 @@ def build_report(
         if not story["reachability"]:
             ctrl_status, _src = _controller_status_fields(align, catalog)
             story["reachability"] = ctrl_status
+        story["story_bucket"] = _s((align or {}).get("bucket") or (align or {}).get("story_bucket"))
+        story["source_identity_mismatch"] = _s((align or {}).get("source_identity_mismatch"))
         issues = _issues_for(
             story=story,
             bucket=bucket,
@@ -6810,7 +6849,14 @@ def build_report(
         folds: set[str] = set()
         norms: set[str] = set()
         for row in rows:
-            for col in ("Catalog AP name", "Visio name before", "Visio name after"):
+            for col in (
+                "Catalog AP name",
+                "Visio name before",
+                "Visio name after",
+                "_dnac_name",
+                "_nce_name",
+                "_lldp_name",
+            ):
                 text = _s(row.get(col))
                 if not text:
                     continue
@@ -6819,6 +6865,36 @@ def build_report(
                 if norm:
                     norms.add(norm)
         return folds, norms
+
+    def _stamp_identity_drawing_name(rows: list[dict]) -> None:
+        """Keep the drawing name on an identity Review row so coverage stays one row."""
+        for row in rows:
+            story = _s(row.get("_story_bucket"))
+            if "identity differs" not in story.casefold():
+                continue
+            if _s(row.get("Visio name before") or row.get("Visio name after")):
+                continue
+            for name in (
+                _s(row.get("_lldp_name")),
+                _s(row.get("_nce_name")),
+                _s(row.get("_dnac_name")),
+            ):
+                vis = _visio_exact(name) if name else None
+                if not vis:
+                    continue
+                vname = _visio_name(vis)
+                row["Visio name before"] = vname
+                row["Visio name after"] = vname
+                row["Visio page"] = vis.get("page") or vis.get("visio_page") or ""
+                row["Visio file"] = _file_name(
+                    _s(vis.get("source_file") or vis.get("visio_source_file"))
+                )
+                where = _s(row.get("Where this AP is"))
+                if "Visio" not in where:
+                    row["Where this AP is"] = (
+                        f"{where}, Visio" if where else "Visio"
+                    )
+                break
 
     added: list[dict] = []
     folds, norms = _covered_norms(list(decided.values()))
@@ -6907,6 +6983,12 @@ def build_report(
         _take(src.get("dnac_ap_name"))
         _take(_visio_name(src))
         _take(src.get("nearest_visio_ap_name"))
+        _take(src.get("DNAC_name"))
+        _take(src.get("NCE_name"))
+        _take(src.get("LLDP_name"))
+        _take(src.get("dnac_name"))
+        _take(src.get("nce_name"))
+        _take(src.get("lldp_name"))
     seen_edits: set[int] = set()
     for info in edits.values():
         marker = id(info)
@@ -7040,6 +7122,12 @@ def build_report(
 
     _dedupe_decided_by_catalog_key(decided)
     _fix_same_name_visio_owners(decided)
+
+    for cat in catalog_rows:
+        _take(cat.get("ap_name"))
+        _take(cat.get("DNAC_name"))
+        _take(cat.get("NCE_name"))
+        _take(cat.get("LLDP_name"))
 
     for vis in visio_rows:
         name = _visio_name(vis)
@@ -7197,6 +7285,8 @@ def build_report(
         _attach_followup_facts(story, ml, _label_for(src, align), align, catalog, same_place_index, same_ip_index)
         bucket = _s(align.get("alignment_bucket"))
         story["ip_source_split"] = _valid_ip_split(catalog, align)
+        story["story_bucket"] = _s((align or {}).get("bucket") or (align or {}).get("story_bucket"))
+        story["source_identity_mismatch"] = _s((align or {}).get("source_identity_mismatch"))
         issues = _issues_for(
             story=story,
             bucket=bucket,
@@ -7243,6 +7333,7 @@ def build_report(
     _fix_same_name_visio_owners(decided)
     all_aps = list(decided.values())
     _stamp_visio_on_rows(all_aps, vis_by_fold)
+    _stamp_identity_drawing_name(all_aps)
     _sync_visio_compare(all_aps, vis_by_fold)
     _sync_visio_compare(modified_rows, vis_by_fold)
     _align_split_hostname_actions(all_aps)
@@ -7347,6 +7438,7 @@ def build_report(
         "catalog_count": sum(1 for r in catalog_rows if _s(r.get("ap_name"))),
         "visio_count": len({_norm(ml, _visio_name(r)) for r in visio_rows if _visio_name(r)}),
         "alignment_count": len(align_by),
+        "align_rows": list(align_rows),
         "modified_source_count": len(modified),
         "good_source_count": len(good_by),
     }
@@ -9527,6 +9619,21 @@ def _what_was_modified(row: dict) -> str:
     return "See before and after"
 
 
+def _weak_auto_write_skipped(row: dict) -> bool:
+    """Pending row whose Visio name write was blocked by a weak port link."""
+    if not _story_bucket(row).startswith("Pending to modify"):
+        return False
+    if _write_succeeded(row):
+        return False
+    skip = _s(row.get("_skip_reason") or row.get("skip_reason")).casefold()
+    method = _s(row.get("_pair_method")).casefold()
+    if "port link weak" in skip or "weak — step 04 will not write" in skip:
+        return True
+    if "_order" in method or "nearest" in method:
+        return _s(row.get("Name change")) != "Changed"
+    return False
+
+
 def _person_action(row: dict) -> str:
     """Short after-modification job. Same kind of finding as step 03."""
     codes = _row_codes(row)
@@ -9555,6 +9662,8 @@ def _person_action(row: dict) -> str:
         return "Check if the old AP stays down"
     if story.startswith("Migration (new") or story.startswith("Potential migration (new"):
         return "Keep this AP, confirm the old record"
+    if story.startswith("Review [DNAC/NCE/LLDP identity differs"):
+        return "Check DNAC, NCE, and LLDP MAC, IP, and name"
     if story.startswith("Review [status split"):
         return "Check AP status again"
     if story.startswith("Review [both up"):
@@ -9568,6 +9677,8 @@ def _person_action(row: dict) -> str:
     if story.startswith("Pending to modify"):
         if _write_failed(row):
             return "Retry Visio edit"
+        if _weak_auto_write_skipped(row):
+            return "Change the Visio name by hand"
         return "Check Visio name and port"
     if story.startswith("Review"):
         return "Check Visio name and port"
@@ -9748,6 +9859,8 @@ def _why_reason(row: dict) -> str:
         return "Old record in a migration. Confirm it will not come back before you remove it."
     if story.startswith("Migration (new") or story.startswith("Potential migration (new"):
         return "New record in a migration. Confirm this is the live AP."
+    if story.startswith("Review [DNAC/NCE/LLDP identity differs"):
+        return "DNAC, NCE, and LLDP do not all agree on MAC, IP, and name. Visio was not modified."
     if story.startswith("Review [status split"):
         return "DNAC, NCE, and LLDP disagree on up or down."
     if story.startswith("Review [both up"):
@@ -9761,6 +9874,11 @@ def _why_reason(row: dict) -> str:
     if story.startswith("Pending to modify"):
         if _write_failed(row):
             return "Step 04 did not keep the Visio text."
+        if _weak_auto_write_skipped(row):
+            return (
+                "Step 04 skipped the automatic write because the Visio "
+                "port link is weak."
+            )
         return "Step 04 did not write this Visio text."
     if story.startswith("Review"):
         return "The catalog and the drawing still need a person to confirm."
@@ -9886,6 +10004,31 @@ def _short_fact_row(row: dict) -> dict:
     return item
 
 
+def _count_split_from_report(report: dict, meta: dict | None) -> dict[str, int]:
+    """03/04/05 modify counts for the 05 Summary."""
+    align_rows = list(report.get("align_rows") or [])
+    pending = ready = ready_not_pending = pending_not_ready = 0
+    for row in align_rows:
+        bucket = _s(row.get("bucket") or row.get("story_bucket"))
+        is_ready = _s(row.get("visio_fix_ready")).casefold() in {"yes", "y", "true", "1"}
+        is_pending = bucket == "Pending to modify in Visio"
+        if is_pending:
+            pending += 1
+            if not is_ready:
+                pending_not_ready += 1
+        if is_ready:
+            ready += 1
+            if not is_pending:
+                ready_not_pending += 1
+    return {
+        "pending": pending,
+        "ready": ready,
+        "ready_not_pending": ready_not_pending,
+        "pending_not_ready": pending_not_ready,
+        "modified_04": int(report.get("modified_source_count") or 0),
+    }
+
+
 def _write_short_summary(ws, *, report: dict, missing: list, meta: dict | None = None) -> None:
     all_aps = report["all_aps"]
     n_match = len(report["good"])
@@ -9908,6 +10051,7 @@ def _write_short_summary(ws, *, report: dict, missing: list, meta: dict | None =
         ("All APs", len(all_aps), "Every catalog AP and every Visio AP, once."),
         ("Missing", len(missing), "Must be 0."),
     ]
+    split = _count_split_from_report(report, meta)
     ws["A5"] = "Sheet"
     ws["B5"] = "Count"
     ws["C5"] = "Meaning"
@@ -9925,10 +10069,31 @@ def _write_short_summary(ws, *, report: dict, missing: list, meta: dict | None =
             _paint(cell, "updated")
         elif label == "Already matched":
             _paint(cell, "ok")
+    recon = [
+        ("03 Pending to modify in Visio", split.get("pending", 0), "03 bucket: Visio text should change."),
+        ("03 visio_fix_ready", split.get("ready", 0), "03 rows step 04 may write."),
+        (
+            "03 visio_fix_ready, bucket is not Pending",
+            split.get("ready_not_pending", 0),
+            "Ready rows that keep Migration, Unreachable, or another bucket.",
+        ),
+        (
+            "03 Pending, step 04 will not write",
+            split.get("pending_not_ready", 0),
+            "Pending rows whose automatic write is blocked, often a weak port link.",
+        ),
+        ("04 Modified in Visio", split.get("modified_04", 0), "Step 04 writes that stayed, including ready rows that are not Pending."),
+        ("05 Visio updated", n_updated, "Pending writes that 05 closes as Visio updated."),
+    ]
+    start = 12
+    for i, (label, count, meaning) in enumerate(recon):
+        ws.cell(start + i, 1, label)
+        ws.cell(start + i, 2, count)
+        ws.cell(start + i, 3, meaning)
     ws.column_dimensions["A"].width = _scale_col_width(22)
     ws.column_dimensions["B"].width = _scale_col_width(12)
     ws.column_dimensions["C"].width = _scale_col_width(62)
-    next_row = 12
+    next_row = start + len(recon) + 1
     stale = _s((meta or {}).get("stale_source_warning"))
     n_mixed = sum(
         1

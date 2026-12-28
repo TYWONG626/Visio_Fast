@@ -109,6 +109,7 @@ STORY_REVIEW_IDENTITY_SPLIT = "Review [same name — IP/MAC split]"
 STORY_REVIEW_SAME_SOURCE_DUP = "Review [same-source duplicate name]"
 STORY_REVIEW_SAME_IP_CROSS = "Review [same IP — another catalog name]"
 STORY_REVIEW_STATUS_SPLIT = "Review [status split — up/down contradicts]"
+STORY_REVIEW_SOURCE_IDENTITY = "Review [DNAC/NCE/LLDP identity differs]"
 STORY_REVIEW_LAYOUT = (
     "Review [missing AP icon — redraw the stack: AP name, IP, then the AP icon]"
 )
@@ -130,6 +131,7 @@ REVIEW_STORY_BUCKETS = frozenset(
         STORY_REVIEW_SAME_SOURCE_DUP,
         STORY_REVIEW_SAME_IP_CROSS,
         STORY_REVIEW_STATUS_SPLIT,
+        STORY_REVIEW_SOURCE_IDENTITY,
         STORY_REVIEW_LAYOUT,
         STORY_SOFT_NAME_PAIR,
         STORY_SOFT_VISIO_PORT,
@@ -164,6 +166,7 @@ STORY_COLS = [
     "place_match",
     "description_note",
     "lldp_contradiction",
+    "source_identity_mismatch",
     "visio_inventory_delta",
     *CATALOG_DELTA_COLS,
     "dnac_export_day",
@@ -241,6 +244,8 @@ def _build_compare_flags(row: dict) -> str:
 
     if _c(row.get("lldp_contradiction")):
         add("LLDP contradicts source")
+    if _c(row.get("source_identity_mismatch")):
+        add("DNAC/NCE/LLDP identity differs")
 
     ic = _c(row.get("identity_class"))
     if ic == "split_out_name_ip_mac_conflict":
@@ -811,12 +816,92 @@ def lldp_contradiction(row: dict) -> str:
         other_up = _c(row.get(f"{src}_uplink"))
         if lldp_up and other_up and lldp_up.casefold() != other_up.casefold():
             bits.append(f"LLDP contradicts {src} on uplink ({lldp_up} vs {other_up})")
-        lldp_name = _c(row.get("LLDP_ap_name") or row.get("lldp_ap_name"))
-        cat_name = _c(row.get("dnac_ap_name"))
-        if lldp_name and cat_name and normalize_name(lldp_name) != normalize_name(cat_name):
-            if not nearly_same(lldp_name, cat_name):
-                bits.append(f"LLDP contradicts {src} on AP name ({lldp_name} vs {cat_name})")
+        lldp_name = _source_ap_name(row, "LLDP")
+        cat_name = _source_ap_name(row, src) or _c(row.get("dnac_ap_name"))
+        if lldp_name and cat_name and not _source_names_agree(lldp_name, cat_name):
+            bits.append(f"LLDP contradicts {src} on AP name ({lldp_name} vs {cat_name})")
     return "; ".join(bits)
+
+
+def _source_ap_name(row: dict, source: str) -> str:
+    """Per-source hostname only. Do not fall back to the merged catalog name."""
+    return _c(row.get(f"{source}_name") or row.get(f"{source}_ap_name"))
+
+
+def _source_names_agree(left: str, right: str) -> bool:
+    """True when names match after case and separator normalisation.
+
+    Very likely cosmetic differences stay accepted. A different AP number or
+    a different room name is a real disagreement.
+    """
+    if not left or not right:
+        return True
+    return normalize_name(left) == normalize_name(right)
+
+
+def _source_present(row: dict, source: str) -> bool:
+    if _yes(row.get(f"in_{source}")):
+        return True
+    return bool(
+        _source_ap_name(row, source)
+        or normalize_ip(_c(row.get(f"{source}_ip")))
+        or normalize_mac(_c(row.get(f"{source}_mac")))
+    )
+
+
+def source_identity_mismatch(row: dict) -> str:
+    """DNAC, NCE, and LLDP on one catalog row must agree on MAC, IP, and name.
+
+    A missing value on one source is not a mismatch. Case and separator
+    differences stay accepted. Same IP or the same port does not hide a real
+    name, IP, or MAC disagreement.
+    """
+    present = [src for src in ("DNAC", "NCE", "LLDP") if _source_present(row, src)]
+    if len(present) < 2:
+        return ""
+    bits: list[str] = []
+    for i, left in enumerate(present):
+        for right in present[i + 1 :]:
+            left_name = _source_ap_name(row, left)
+            right_name = _source_ap_name(row, right)
+            if left_name and right_name and not _source_names_agree(left_name, right_name):
+                bits.append(
+                    f"{left} and {right} AP names differ ({left_name} vs {right_name})"
+                )
+            left_ip = normalize_ip(_c(row.get(f"{left}_ip")))
+            right_ip = normalize_ip(_c(row.get(f"{right}_ip")))
+            if left_ip and right_ip and left_ip != right_ip:
+                bits.append(f"{left} and {right} IPs differ ({left_ip} vs {right_ip})")
+            left_mac = normalize_mac(_c(row.get(f"{left}_mac")))
+            right_mac = normalize_mac(_c(row.get(f"{right}_mac")))
+            if left_mac and right_mac and left_mac != right_mac:
+                bits.append(f"{left} and {right} MACs differ ({left_mac} vs {right_mac})")
+    return "; ".join(bits)
+
+
+def apply_source_identity_review(rows: list[dict]) -> int:
+    """Keep the merged catalog row, but force Review and block Visio writes."""
+    changed = 0
+    for row in rows or []:
+        detail = source_identity_mismatch(row)
+        row["source_identity_mismatch"] = detail
+        if not detail:
+            continue
+        row.pop("_story_locked", None)
+        _set_story(
+            row,
+            STORY_REVIEW_SOURCE_IDENTITY,
+            (
+                f"{detail}. Same catalog row is kept for review. "
+                "Do not modify Visio until DNAC, NCE, and LLDP agree on MAC, IP, and name."
+            ),
+        )
+        row["bucket"] = STORY_REVIEW_SOURCE_IDENTITY
+        row["recommend_visio_ap_name"] = ""
+        row["recommend_visio_port"] = ""
+        row["visio_fix_ready"] = "no"
+        changed += 1
+    return changed
 
 
 def _is_migration_old(bucket: str) -> bool:
@@ -2148,6 +2233,7 @@ def apply_story(result: dict) -> dict:
     current = {_c(n) for n in (result.get("current_visio_names") or set()) if _c(n)}
 
     for row in rows + visio_only:
+        row["source_identity_mismatch"] = source_identity_mismatch(row)
         row["lldp_contradiction"] = lldp_contradiction(row)
         row.setdefault("migration_with", "")
         row.setdefault("place_match", "")
@@ -2167,6 +2253,7 @@ def apply_story(result: dict) -> dict:
     _mark_pending_visio_edit(rows)
     _finalize_migration_pairs(rows)
     _note_enable_lldp_with_migration(rows)
+    apply_source_identity_review(rows)
     for row in visio_only:
         if not row.get("story_bucket"):
             _set_story(row, STORY_VISIO_ONLY, _c(row.get("human_action")) or "On Visio, not in catalog.")
@@ -2231,6 +2318,7 @@ def add_story_sheets(wb: Workbook, result: dict) -> None:
         "Review shared IP mig": STORY_SHARED_IP_MIGRATION_LIVE,
         "Review weak link": STORY_REVIEW_WEAK_GLUE,
         "Review status split": STORY_REVIEW_STATUS_SPLIT,
+        "Review source identity": STORY_REVIEW_SOURCE_IDENTITY,
         "Aligned": STORY_ALIGNED,
         "Pending Visio edit": STORY_PENDING_VISIO,
     }

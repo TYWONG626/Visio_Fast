@@ -120,6 +120,17 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
         apply_block.append("source uplink conflict — no auto Visio write")
     if _c(row.get("mac_conflict")):
         apply_block.append("MAC conflict — no auto Visio write")
+    identity_mismatch = _c(row.get("source_identity_mismatch"))
+    if not identity_mismatch:
+        try:
+            from story_03 import source_identity_mismatch
+
+            identity_mismatch = source_identity_mismatch(row)
+            row["source_identity_mismatch"] = identity_mismatch
+        except ImportError:
+            identity_mismatch = ""
+    if identity_mismatch:
+        apply_block.append("DNAC/NCE/LLDP identity differs — no auto Visio write")
 
     story = _c(row.get("story_bucket") or row.get("bucket"))
     if _story_blocks_auto_fix(story):
@@ -390,8 +401,15 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
                 if not b.startswith("alignment ")
                 and b != "story Review — not in 04 apply set"
             ]
-        if FIX_PATH_SEP in problems and detect_only:
+        if FIX_PATH_SEP in problems and (
+            detect_only or (not port_link_ok and not stem_name)
+        ):
             auto_types.discard(FIX_PATH_SEP)
+            if not detect_only and not port_link_ok:
+                notes.append(
+                    "Visio port link weak — step 04 will not write the path "
+                    "separators; change the Visio name by hand"
+                )
         ready = bool(auto_types) and not blocks_for_ready
 
     if problems:
@@ -424,10 +442,25 @@ STORY_ALIGNED = "Aligned with Visio"
 STORY_REVIEW = "Review"
 
 
+def _weak_path_sep_hand_fix(row: dict) -> bool:
+    """True when Visio path separators still differ and step 04 will not write them."""
+    types = {_c(t) for t in _c(row.get("visio_problem_types")).split(",") if _c(t)}
+    if FIX_PATH_SEP not in types:
+        return False
+    note = _c(row.get("visio_fix_note")).casefold()
+    return "will not write the path separators" in note
+
+
 def promote_visio_fix_story_buckets(pool: list[dict]) -> None:
-    """Story runs before fix typing — ap-only rows must not stay Aligned when visio_fix_ready."""
+    """Story runs before fix typing — remaining Visio text problems must not stay Aligned.
+
+    Ready rows become Pending so step 04 can write them. Weak-link path-separator
+    rows stay Pending with visio_fix_ready=no so a person can change the name.
+    """
     for row in pool or []:
-        if not _yes(row.get("visio_fix_ready")):
+        ready = _yes(row.get("visio_fix_ready"))
+        hand = _weak_path_sep_hand_fix(row)
+        if not ready and not hand:
             continue
         if not _c(row.get("visio_problem_types")):
             continue
@@ -441,7 +474,11 @@ def promote_visio_fix_story_buckets(pool: list[dict]) -> None:
         row["story_bucket"] = STORY_PENDING_VISIO
         row["bucket"] = STORY_PENDING_VISIO
         detail = _c(row.get("story_detail"))
-        note = "Visio text fix planned (see visio_problem_types)."
+        note = (
+            "Visio text still differs; change the name by hand."
+            if hand and not ready
+            else "Visio text fix planned (see visio_problem_types)."
+        )
         if note.casefold() not in detail.casefold():
             row["story_detail"] = f"{detail} {note}".strip() if detail else note
 
@@ -453,12 +490,35 @@ def apply_visio_fix_plan(result: dict) -> dict:
     for row in pool:
         classify_visio_fix_row(row, M=M)
     promote_visio_fix_story_buckets(pool)
-    from story_03 import _append_missing_icon_review
+    from story_03 import _append_missing_icon_review, apply_source_identity_review
 
+    apply_source_identity_review(pool)
     for row in pool:
+        if _c(row.get("source_identity_mismatch")):
+            row["visio_fix_ready"] = "no"
         _append_missing_icon_review(row)
     ready = [r for r in pool if _yes(r.get("visio_fix_ready"))]
     result["visio_fix_ready_count"] = len(ready)
+    pending_ready = 0
+    ready_other: dict[str, int] = {}
+    pending_count = 0
+    pending_not_ready = 0
+    for row in pool:
+        bucket = _c(row.get("story_bucket") or row.get("bucket"))
+        if bucket == STORY_PENDING_VISIO:
+            pending_count += 1
+            if not _yes(row.get("visio_fix_ready")):
+                pending_not_ready += 1
+        if not _yes(row.get("visio_fix_ready")):
+            continue
+        if bucket == STORY_PENDING_VISIO:
+            pending_ready += 1
+        else:
+            ready_other[bucket or "Other"] = ready_other.get(bucket or "Other", 0) + 1
+    result["pending_count"] = pending_count
+    result["visio_fix_ready_pending"] = pending_ready
+    result["visio_fix_ready_other"] = ready_other
+    result["pending_not_ready_count"] = pending_not_ready
     by_type: dict[str, int] = {t: 0 for t in ALL_FIX_TYPES}
     for row in ready:
         for t in _c(row.get("visio_problem_types")).split(","):
@@ -773,10 +833,12 @@ def filter_buckets_by_03(
     kept = [r for r in apply_rows if gate_apply_row(r, fix_index, categories)]
     out["apply"] = kept
     blocked = [r for r in apply_rows if r not in kept]
-    skip = list(out.get("skip") or [])
+    skipped = list(out.get("skipped") or [])
+    skipped.extend(list(out.get("skip") or []))
     for row in blocked:
         copy = dict(row)
         copy["skip_reason"] = copy.get("skip_reason") or "03 gate — visio_fix_ready or category mismatch"
-        skip.append(copy)
-    out["skip"] = skip
+        skipped.append(copy)
+    out["skipped"] = skipped
+    out["skip"] = []
     return out

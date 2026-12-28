@@ -235,6 +235,10 @@ Useful sheets: **Summary** (bucket counts + **Controller export collection day**
 | **`migration_with`** | Twin AP name for swap rows |
 | **`migration_confidence`** | `firm` or `potential` on migration buckets |
 
+If DNAC, NCE, and LLDP on the same catalog row disagree on MAC, IP, or AP name, **bucket** is `Review [DNAC/NCE/LLDP identity differs]`. Case and separator differences, such as `Rm` / `rm` or `_` / `/`, stay accepted. Those Review rows keep `visio_fix_ready=no`. Step **04** and step **05** do not modify them.
+
+**03 Pending**, **03 visio_fix_ready**, **04 Modified**, and **05 Visio updated** are different counts. The 03 Summary prints Pending, ready, ready rows whose bucket is not Pending, and Pending rows that step 04 will not write. A Pending path-separator row on a weak Visio port link stays Pending with `visio_fix_ready=no`. Step 05 asks a person to change that Visio name by hand. Step 04 **All APs** includes the rows the 03 gate blocked.
+
 **03 is the authority for 04.** Close the **03** workbook before running **04**.
 
 ---

@@ -258,6 +258,60 @@ def _write_rows(ws, title: str, rows: list[dict], cols: list[str]) -> None:
         ws.auto_filter.ref = f"A3:{get_column_letter(len(cols))}{3 + len(rows)}"
 
 
+def _03_ready_split(compare_xlsx) -> dict[str, int]:
+    """Count 03 Pending and visio_fix_ready rows for the 04 Summary."""
+    path = Path(str(compare_xlsx or ""))
+    empty = {
+        "pending": 0,
+        "ready": 0,
+        "ready_not_pending": 0,
+        "pending_not_ready": 0,
+    }
+    if not path.is_file():
+        return empty
+    from openpyxl import load_workbook
+
+    wb = load_workbook(path, read_only=True, data_only=True)
+    try:
+        if "All APs" not in wb.sheetnames:
+            return empty
+        rows = wb["All APs"].iter_rows(values_only=True)
+        header = None
+        for raw in rows:
+            vals = [str(c).strip() if c is not None else "" for c in raw]
+            if "dnac_ap_name" in vals and "bucket" in vals:
+                header = vals
+                break
+        if not header:
+            return empty
+        i_bucket = header.index("bucket")
+        i_ready = header.index("visio_fix_ready") if "visio_fix_ready" in header else None
+        pending = ready = ready_not_pending = pending_not_ready = 0
+        for raw in rows:
+            bucket = str(raw[i_bucket] or "").strip() if i_bucket < len(raw) else ""
+            ready_flag = ""
+            if i_ready is not None and i_ready < len(raw):
+                ready_flag = str(raw[i_ready] or "").strip().lower()
+            is_ready = ready_flag in {"yes", "y", "true", "1"}
+            is_pending = bucket == "Pending to modify in Visio"
+            if is_pending:
+                pending += 1
+                if not is_ready:
+                    pending_not_ready += 1
+            if is_ready:
+                ready += 1
+                if not is_pending:
+                    ready_not_pending += 1
+        return {
+            "pending": pending,
+            "ready": ready,
+            "ready_not_pending": ready_not_pending,
+            "pending_not_ready": pending_not_ready,
+        }
+    finally:
+        wb.close()
+
+
 def write_actions_workbook_simple(
     path: Path,
     good: list[dict],
@@ -309,15 +363,32 @@ def write_actions_workbook_simple(
     ws["A11"] = "All APs (good + modified + not modified)"
     ws["B11"] = len(pool)
 
-    ws["A13"] = "What to do next"
-    ws["A13"].font = BOLD
-    ws["A14"] = "1. Spot-check Modified in Visio."
-    ws["A15"] = "2. Review Not modified for human decisions."
-    ws["A16"] = "3. Run step 05 for spacing / incomplete labels / add-to-map / LLDP."
+    split = _03_ready_split(meta.get("compare_xlsx"))
+    ws["A12"] = "03 Pending to modify in Visio"
+    ws["B12"] = split.get("pending", "")
+    ws["A13"] = "03 visio_fix_ready"
+    ws["B13"] = split.get("ready", "")
+    ws["A14"] = "03 visio_fix_ready, bucket is not Pending"
+    ws["B14"] = split.get("ready_not_pending", "")
+    ws["A15"] = "03 Pending, step 04 will not write"
+    ws["B15"] = split.get("pending_not_ready", "")
+    weak_skipped = sum(
+        1
+        for row in skipped
+        if "port link weak" in str(row.get("skip_reason") or "").casefold()
+    )
+    ws["A16"] = "Not modified because the Visio port link is weak"
+    ws["B16"] = weak_skipped
 
-    ws["A18"] = "Notes"
+    ws["A18"] = "What to do next"
     ws["A18"].font = BOLD
-    for i, note in enumerate(meta.get("notes") or [], start=19):
+    ws["A19"] = "1. Spot-check Modified in Visio."
+    ws["A20"] = "2. Review Not modified for human decisions."
+    ws["A21"] = "3. Run step 05 for spacing / incomplete labels / add-to-map / LLDP."
+
+    ws["A23"] = "Notes"
+    ws["A23"].font = BOLD
+    for i, note in enumerate(meta.get("notes") or [], start=24):
         ws.cell(i, 1, note)
     ws.column_dimensions["A"].width = 88
     ws.column_dimensions["B"].width = 14
