@@ -1001,6 +1001,59 @@ def apply_same_ip_visio_name_review(rows: list[dict], visio_only: list[dict]) ->
     return changed
 
 
+def apply_shared_visio_ip_tag(rows: list[dict], visio_only: list[dict]) -> int:
+    """Tag every Visio shape that shares one drawn IP with another AP name.
+
+    Pairing still uses the AP name. A Pending IP write stays ready when 03
+    already planned that write. A Visio-only shape whose IP is already on a
+    paired catalog AP with a different name becomes same-IP Review.
+    """
+    pool = list(rows or []) + list(visio_only or [])
+    by_ip: dict[str, list[dict]] = defaultdict(list)
+    for row in pool:
+        ip = normalize_ip(_c(row.get("visio_ip")))
+        name = _c(row.get("visio_ap_name"))
+        if ip and name:
+            by_ip[ip].append(row)
+    changed = 0
+    for ip, hits in by_ip.items():
+        names = []
+        for row in hits:
+            name = _c(row.get("visio_ap_name"))
+            if name and name not in names:
+                names.append(name)
+        if len(names) < 2:
+            continue
+        for row in hits:
+            mine = _c(row.get("visio_ap_name"))
+            others = [name for name in names if name != mine]
+            if not others:
+                continue
+            other_label = "; ".join(others)
+            if not _c(row.get("same_ip_visio_name")):
+                row["same_ip_visio_name"] = other_label
+            note = (
+                f"Visio IP {ip} is also on {other_label}. "
+                "Pairing uses the AP name. Same IP does not join the rows."
+            )
+            detail = _c(row.get("story_detail"))
+            if note.casefold() not in detail.casefold():
+                row["story_detail"] = f"{detail} {note}".strip() if detail else note
+            bucket = _c(row.get("story_bucket") or row.get("bucket"))
+            catalog_name = _c(row.get("dnac_ap_name"))
+            if (
+                not catalog_name
+                and bucket in {"", STORY_VISIO_ONLY}
+                and not _c(row.get("source_identity_mismatch"))
+            ):
+                row.pop("_story_locked", None)
+                _set_story(row, STORY_REVIEW_SAME_IP_VISIO_NAME, note)
+                row["bucket"] = STORY_REVIEW_SAME_IP_VISIO_NAME
+                row["visio_fix_ready"] = "no"
+            changed += 1
+    return changed
+
+
 def _is_migration_old(bucket: str) -> bool:
     return _c(bucket) in MIGRATION_OLD_BUCKETS
 
@@ -2353,6 +2406,7 @@ def apply_story(result: dict) -> dict:
     _note_enable_lldp_with_migration(rows)
     apply_source_identity_review(rows)
     apply_same_ip_visio_name_review(rows, visio_only)
+    apply_shared_visio_ip_tag(rows, visio_only)
     for row in visio_only:
         if not row.get("story_bucket"):
             _set_story(row, STORY_VISIO_ONLY, _c(row.get("human_action")) or "On Visio, not in catalog.")

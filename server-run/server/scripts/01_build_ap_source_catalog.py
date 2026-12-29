@@ -868,7 +868,8 @@ def write_book(path: Path, rows: list[dict], meta: dict) -> Path:
     )
     s["A7"].fill = FILL_NOTE
     items = [
-        ("Unique APs", len(rows)),
+        ("Catalog rows", len(rows)),
+        ("Unique APs", len({str(r.get("ap_name") or "").strip() for r in rows if str(r.get("ap_name") or "").strip()})),
         ("in DNAC", sum(1 for r in rows if r["in_DNAC"] == "yes")),
         ("in NCE", sum(1 for r in rows if r["in_NCE"] == "yes")),
         ("in LLDP", sum(1 for r in rows if r["in_LLDP"] == "yes")),

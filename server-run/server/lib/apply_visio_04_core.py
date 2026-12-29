@@ -340,7 +340,7 @@ def write_actions_workbook_simple(
     ws["A1"] = "04 Visio update actions — what was applied vs skipped"
     ws["A1"].font = BOLD
     ws["A2"] = (
-        "Catalog AP name + port edits only. "
+        "Catalog AP name, IP, and port edits. "
         "Human follow-ups (spacing, add-to-map, LLDP, unreachable) are in step 05."
     )
     ws["A2"].fill = FILL_NOTE

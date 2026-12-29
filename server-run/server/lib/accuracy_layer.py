@@ -226,7 +226,7 @@ def compute_confidence(
         return "Medium — shared IP (confirm live vs obsolete)"
 
     if weak_link or soft or swap:
-        return "Low — weak/soft link (invariant missed — re-run report)"
+        return "Low — weak or soft link (confirm the drawing)"
 
     if _s(row.get("_ip_source_split")):
         return "Medium — live sources disagree on IP (trusted picked one)"

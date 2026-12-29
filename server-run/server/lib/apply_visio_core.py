@@ -1380,7 +1380,20 @@ def main(argv: list[str] | None = None) -> int:
             f"04 copied Visio shape ids from 02a for {attached} row(s)",
             flush=True,
         )
-        result = {"all_results": all_results, "unpaired_visio": []}
+        soft_n = 0
+        for row in all_results:
+            bucket = str(row.get("bucket") or row.get("story_bucket") or "")
+            if (
+                row.get("soft_hint")
+                or row.get("soft_port_hint")
+                or "soft name" in bucket.casefold()
+            ):
+                soft_n += 1
+        result = {
+            "all_results": all_results,
+            "unpaired_visio": [],
+            "soft_hint_count": soft_n,
+        }
         global COMPARE_GATE_XLSX
         COMPARE_GATE_XLSX = out_compare
         compare_written = out_compare

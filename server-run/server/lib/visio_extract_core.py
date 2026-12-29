@@ -481,6 +481,31 @@ def _extend_trailing_desc(name: str, source: str) -> str:
     return extended
 
 
+def _drop_combined_ap_labels(names: list[str]) -> list[str]:
+    """Keep the AP hostname. Drop a switch+port+AP label that repeats that hostname."""
+    cleaned: list[str] = []
+    for name in names:
+        if name and name not in cleaned:
+            cleaned.append(name)
+    keep: list[str] = []
+    for name in cleaned:
+        folded = name.casefold()
+        combined = False
+        for other in cleaned:
+            if other == name:
+                continue
+            other_folded = other.casefold()
+            if folded.endswith(other_folded) and len(name) > len(other) + 1:
+                combined = True
+                break
+            if other_folded in folded and (" " in name or PORT.search(name)):
+                combined = True
+                break
+        if not combined:
+            keep.append(name)
+    return keep or cleaned
+
+
 def full_ap_names(text: str) -> list[str]:
     """AP hostnames with spaces joined first so room parts are not chopped."""
     raw = _ap_extract_text(text) or (text or "")
@@ -499,6 +524,7 @@ def full_ap_names(text: str) -> list[str]:
                 continue
             if fixed not in found:
                 found.append(fixed)
+        found = _drop_combined_ap_labels(found)
         if found:
             return found
     whole = display_name(join_ap_spaces(strip_trailing_junk(raw)))
@@ -682,6 +708,7 @@ def candidate_names(text: str) -> list[str]:
                 continue
             if name not in found:
                 found.append(name)
+    found = _drop_combined_ap_labels(found)
     if found:
         return found
     if FLOOR_AP.match(raw) or LABEL_AP.match(raw):
@@ -10822,9 +10849,9 @@ def rows_from_pages(drawing: Path, pages: list[dict], reader: str, notes: list[s
                 continue
             tight = join_ap_spaces(raw_text)
             kind = describe(tight, shape.get("w") or 0, shape.get("h") or 0)
-            labels = [
-                n for n in full_ap_names(raw_text) if _is_valid_confirmed_ap_name(n)
-            ]
+            labels = _drop_combined_ap_labels(
+                [n for n in full_ap_names(raw_text) if _is_valid_confirmed_ap_name(n)]
+            )
             if not labels:
                 labels = [
                     display_name(n)

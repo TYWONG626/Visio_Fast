@@ -248,8 +248,9 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
         apply_block.append(f"story {story} — not in 04 apply set")
 
     align = _c(row.get("alignment_bucket"))
+    enable_lldp = story.startswith("Enable LLDP")
     if align not in {"AUTO_EDIT_READY", "SWITCH_DIFF_REVIEW"}:
-        if _c(row.get("story_bucket")) != "Pending to modify in Visio":
+        if _c(row.get("story_bucket")) != "Pending to modify in Visio" and not enable_lldp:
             apply_block.append(f"alignment {align or 'REVIEW'} — not auto-edit ready")
 
     rec_ap = _c(row.get("recommend_visio_ap_name"))
@@ -521,6 +522,20 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
                     "Visio port link weak — step 04 will not write the path "
                     "separators; change the Visio name by hand"
                 )
+        if enable_lldp:
+            # Keep the Enable LLDP bucket. Write only a firm name or IP.
+            # A missing Visio IP stays blank for a person. A detect-only link
+            # stays a hand check.
+            if not visio_ip:
+                auto_types.discard(FIX_AP_IP)
+            if detect_only:
+                auto_types.clear()
+                notes.append(
+                    "Enable LLDP row uses a detect-only Visio link — "
+                    "step 04 will not write the name, IP, or port"
+                )
+            auto_types.discard(FIX_AP_PORT)
+            auto_types.discard(FIX_PATH_SEP)
         ready = bool(auto_types) and not blocks_for_ready
 
     if problems:
@@ -605,12 +620,14 @@ def apply_visio_fix_plan(result: dict) -> dict:
         STORY_REVIEW_SAME_IP_VISIO_NAME,
         _append_missing_icon_review,
         apply_same_ip_visio_name_review,
+        apply_shared_visio_ip_tag,
         apply_source_identity_review,
     )
 
     visio_only = list(result.get("visio_only_worklist") or [])
     apply_source_identity_review(pool)
     apply_same_ip_visio_name_review(pool, visio_only)
+    apply_shared_visio_ip_tag(pool, visio_only)
     for row in pool + visio_only:
         if _c(row.get("source_identity_mismatch")):
             row["visio_fix_ready"] = "no"
@@ -960,6 +977,9 @@ def filter_buckets_by_03(
         gate = "03 gate — visio_fix_ready or category mismatch"
         prev = _c(copy.get("skip_reason"))
         copy["skip_reason"] = f"{prev}; {gate}" if prev else gate
+        copy["will_edit_ap"] = False
+        copy["will_edit_port"] = False
+        copy["will_edit_ip"] = False
         skipped.append(copy)
     out["skipped"] = skipped
     out["skip"] = []

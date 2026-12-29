@@ -9882,11 +9882,78 @@ def _person_action(row: dict) -> str:
     return "Check this AP"
 
 
+def _write_kept_note(row: dict) -> str:
+    if not _write_succeeded(row):
+        return ""
+    changed = _what_was_modified(row)
+    if not changed or changed in {"Nothing was written", "See before and after"}:
+        return "Step 04 updated the Visio text."
+    return f"Step 04 updated the Visio text ({changed})."
+
+
+def _catalog_ip_text(row: dict) -> str:
+    return _s(
+        row.get("AP IP")
+        or row.get("_cat_ip")
+        or row.get("Trusted IP")
+        or row.get("IP")
+    )
+
+
+def _catalog_port_text(row: dict) -> str:
+    return _s(
+        row.get("AP interface port")
+        or row.get("_cat_port")
+        or row.get("Neighbor port")
+    )
+
+
+def _leftover_visio_bits(row: dict) -> list[str]:
+    bits: list[str] = []
+    catalog_name = _s(row.get("Catalog AP name"))
+    visio_name = _s(row.get("Visio name after") or row.get("Visio name before"))
+    if catalog_name and visio_name and catalog_name != visio_name:
+        bits.append(f"Visio name is {visio_name}. Catalog name is {catalog_name}.")
+    catalog_ip = normalize_ip(_catalog_ip_text(row))
+    visio_ip = normalize_ip(_s(row.get("Visio IP after") or row.get("Visio IP before")))
+    if catalog_ip and visio_ip and catalog_ip != visio_ip:
+        bits.append(f"Visio IP is {visio_ip}. Catalog IP is {catalog_ip}.")
+    elif catalog_ip and not visio_ip and _on_visio(row):
+        bits.append(f"Visio IP is blank. Catalog IP is {catalog_ip}.")
+    catalog_port = _catalog_port_text(row)
+    visio_port = _s(row.get("Interface port after") or row.get("Interface port before"))
+    port_ml = None
+    try:
+        import modify_logic as port_ml
+    except Exception:
+        port_ml = None
+    if (
+        catalog_port
+        and visio_port
+        and _port_key(port_ml, catalog_port) != _port_key(port_ml, visio_port)
+    ):
+        bits.append(
+            f"Visio port is {visio_port}. Catalog port is {catalog_port}."
+        )
+    other = _s(row.get("_same_ip_visio_name"))
+    if other:
+        bits.append(f"This Visio IP is also on {other}.")
+    return bits
+
+
 def _why_reason(row: dict) -> str:
     """Why the person should act. The 03 bucket is the reason."""
     story = _story_bucket(row)
     if story.startswith("Enable LLDP"):
         why = "Controller is up. Poll LLDP on the access switch."
+        if not _on_visio(row):
+            why = (
+                f"{why} This AP is not on Visio. "
+                "Do not add it until the port is known."
+            )
+        leftover = _leftover_visio_bits(row)
+        if leftover:
+            why = f"{why} {' '.join(leftover)} Step 04 did not finish every Visio text difference."
         if "missing ap icon" in story.casefold():
             why += (
                 " This Visio name has no AP icon. "
@@ -9900,7 +9967,11 @@ def _why_reason(row: dict) -> str:
     if story.startswith("Unreachable on Visio"):
         return "This AP is still drawn and the controller says unreachable."
     if story == "Visio only":
-        return "The drawing has this AP. DNAC, NCE, and LLDP do not."
+        why = "The drawing has this AP. DNAC, NCE, and LLDP do not."
+        other = _s(row.get("_same_ip_visio_name"))
+        if other:
+            why += f" This Visio IP is also on {other}."
+        return why
     if story.startswith("Active AP, add"):
         return "Reachable in the catalog and not drawn on Visio."
     if story.startswith("Migration (old") or story.startswith("Potential migration (old"):
@@ -9967,6 +10038,10 @@ def _why_text(row: dict) -> str:
     result = _short_result(row)
     note = _export_note(row)
     if result == "Already matched":
+        other = _s(row.get("_same_ip_visio_name"))
+        if other:
+            shared = f"This Visio IP is also on {other}."
+            return f"{shared} {note}".strip()
         return note
     if result == "Visio updated":
         changed = _what_was_modified(row)
@@ -9976,6 +10051,14 @@ def _why_text(row: dict) -> str:
             base = "Visio text now matches the catalog."
         return f"{base} {note}".strip()
     reason = _why_reason(row)
+    kept = _write_kept_note(row)
+    if kept and kept not in reason:
+        reason = f"{kept} {reason}".strip()
+    leftover = [bit for bit in _leftover_visio_bits(row) if bit not in reason]
+    if leftover:
+        reason = f"{reason} {' '.join(leftover)}".strip()
+        if _story_bucket(row).startswith("Enable LLDP") and "did not finish every Visio text difference" not in reason:
+            reason = f"{reason} Step 04 did not finish every Visio text difference."
     if "missing ap icon" in _story_bucket(row).casefold() and "no AP icon" not in reason:
         reason = (
             f"{reason} This Visio name has no AP icon. "
