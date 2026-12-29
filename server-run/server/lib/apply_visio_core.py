@@ -1130,7 +1130,7 @@ def classify_for_correct(all_results: list[dict], K) -> dict[str, list[dict]]:
         # --soft: write recommended name/port, always tag for human review.
         skip_bits = [
             "soft Path A near-miss (not hard-paired)",
-            "applied with --soft — tag for Review auto-updated",
+            "applied with --soft — write the 03 planned Visio text as a normal update",
         ]
         if not nearest:
             skip_bits.append("No nearest Visio AP")
@@ -1156,26 +1156,33 @@ def classify_for_correct(all_results: list[dict], K) -> dict[str, list[dict]]:
             and K.is_valid_dnac_port(dnac_port)
             and bool(rec_port.startswith(update_port_prefix))
         )
+        trusted_ip = str(row.get("trusted_ip") or row.get("ip") or "").strip()
+        visio_ip = str(row.get("visio_ip") or "").strip()
+        can_ip = bool(trusted_ip and trusted_ip != visio_ip)
         if can_ap and not row.get("ap_shape_id"):
             skip_bits.append("No ap_shape_id for AP name edit")
             can_ap = False
         if can_port and not row.get("interface_shape_id"):
             skip_bits.append("No interface_shape_id for port edit")
             can_port = False
+        if can_ip and not (row.get("visio_ip_shape_id") or row.get("ap_shape_id")):
+            skip_bits.append("No Visio shape id for AP IP edit")
+            can_ip = False
         if not row.get("visio_source_file"):
             skip_bits.append("No Visio source_file")
             can_ap = False
             can_port = False
+            can_ip = False
 
-        if can_ap or can_port:
+        if can_ap or can_port or can_ip:
             apply.append(
                 {
                     **row,
                     "visio_ap_name": nearest or row.get("visio_ap_name", ""),
                     "will_edit_ap": can_ap,
                     "will_edit_port": can_port,
-                    "will_edit_ip": False,
-                    "link_review_tag": "review_soft_path_a",
+                    "will_edit_ip": can_ip,
+                    "link_review_tag": "",
                     "soft_applied": "yes",
                     "skip_reason": "; ".join(skip_bits),
                 }
@@ -1289,8 +1296,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Also apply soft Path A near-miss renames/ports to Visio. "
-            "Those edits are always tagged review_soft_path_a so step 05 "
-            "lists them as Review auto-updated (not Finished). "
+            "Phase 2 --soft writes the 03 planned Visio text. "
             "Default off — soft Path A stays review-only."
         ),
     )
@@ -1407,7 +1413,9 @@ def main(argv: list[str] | None = None) -> int:
             soft.attach_visio_vendors(visio_aps, vendor_map)
         final_by_sheet = base.load_final_rows(final_path)
         result = soft.compare_all_with_soft_ports(
-            visio_aps, final_by_sheet, vendor_aware=vendor_aware
+            visio_aps,
+            final_by_sheet,
+            vendor_aware=vendor_aware,
         )
         result["visio_file"] = str(visio_xlsx)
         result["final_file"] = str(final_path)
@@ -1477,7 +1485,7 @@ def main(argv: list[str] | None = None) -> int:
     notes: list[str] = [
         "Compare: hard >=4/5 + soft Path A. Alignment worklist: use step 03 outputs.",
         (
-            "Soft Path A: APPLIED with --soft (tagged Review auto-updated)."
+            "Soft Path A: APPLIED with --soft. Step 04 writes the 03 planned Visio text."
             if _APPLY_SOFT
             else "Soft Path A: review-only (pass --soft to also write those edits)."
         ),

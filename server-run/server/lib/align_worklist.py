@@ -515,8 +515,8 @@ def classify_row(row: dict, *, placement_index: dict | None = None) -> dict:
         if rec_ap or rec_port:
             bucket = "VISIO_GLUE_REVIEW"
             human = (
-                "Review [soft name pair] — identity not hard-paired; "
-                "no auto Visio write until confirmed"
+                "Review [soft name pair] — phase 1 plans the Visio text change; "
+                "phase 2 writes it when soft is true"
             )
         elif not uplink and alive is True:
             bucket = "ENABLE_LLDP"
@@ -526,7 +526,10 @@ def classify_row(row: dict, *, placement_index: dict | None = None) -> dict:
             )
         else:
             bucket = "REVIEW"
-            human = "Review [soft name pair] — confirm identity before editing Visio"
+            human = (
+                "Review [soft name pair] — phase 1 plans the Visio text change; "
+                "phase 2 writes it when soft is true"
+            )
     else:
         # Catalog AP with no Visio pair
         ap = _clean(row.get("dnac_ap_name"))
@@ -1386,7 +1389,15 @@ MAIN_03_BANNER_GROUPS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     (
         "Which AP (catalog ↔ Visio)",
         "7F7F7F",
-        ("dnac_ap_name", "DNAC_name", "NCE_name", "LLDP_name", "visio_ap_name", "paired"),
+        (
+            "dnac_ap_name",
+            "DNAC_name",
+            "NCE_name",
+            "LLDP_name",
+            "visio_ap_name",
+            "same_ip_visio_name",
+            "paired",
+        ),
     ),
     (
         "Up or down (controllers & LLDP)",
@@ -1583,6 +1594,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         STORY_REVIEW,
         STORY_REVIEW_STATUS_SPLIT,
         STORY_REVIEW_SOURCE_IDENTITY,
+        STORY_REVIEW_SAME_IP_VISIO_NAME,
         STORY_SOFT_NAME_AND_PORT,
         STORY_SOFT_NAME_PAIR,
         STORY_SOFT_VISIO_PORT,
@@ -1616,6 +1628,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         "NCE_name",
         "LLDP_name",
         "visio_ap_name",
+        "same_ip_visio_name",
         "paired",
         "controller_status",
         "controller_status_source",
@@ -1691,6 +1704,7 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         ("Review weak link", STORY_REVIEW_WEAK_GLUE),
         ("Review status split", STORY_REVIEW_STATUS_SPLIT),
         ("Review source identity", STORY_REVIEW_SOURCE_IDENTITY),
+        ("Review same IP Visio name", STORY_REVIEW_SAME_IP_VISIO_NAME),
         ("Aligned", STORY_ALIGNED),
         ("Pending Visio edit", STORY_PENDING_VISIO),
         ("Soft name pair", STORY_SOFT_NAME_PAIR),
@@ -1745,7 +1759,56 @@ def write_03_report(path: Path, result: dict, stats: dict, save_fn) -> Path:
         summary.cell(row_i, 3, health.get("ok", 0))
         summary.cell(row_i, 4, health.get("problem", 0))
         row_i += 1
+    pool_for_counts = list(result.get("all_results") or []) + list(
+        result.get("visio_only_worklist") or []
+    )
+    enable_sheet_n = sum(
+        1
+        for row in pool_for_counts
+        if _clean(row.get("story_bucket")).startswith("Enable LLDP")
+        or _clean(row.get("bucket")).startswith("Enable LLDP")
+    )
+    missing_icon_n = sum(
+        1
+        for row in pool_for_counts
+        if "missing AP icon" in _clean(row.get("bucket"))
+    )
+    catalog_n = sum(1 for row in pool_for_counts if _clean(row.get("dnac_ap_name")))
+    visio_only_n = sum(
+        1
+        for row in pool_for_counts
+        if not _clean(row.get("dnac_ap_name")) and _clean(row.get("visio_ap_name"))
+    )
     row_i += 1
+    summary.cell(row_i, 1, "Enable LLDP sheet rows").font = BOLD
+    summary.cell(row_i, 2, enable_sheet_n)
+    row_i += 1
+    summary.cell(row_i, 1, "  of which missing AP icon")
+    summary.cell(row_i, 2, missing_icon_n)
+    row_i += 1
+    summary.cell(
+        row_i,
+        1,
+        "Enable LLDP Summary count uses the full bucket. The Enable LLDP sheet also includes the missing-icon rows.",
+    )
+    summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)
+    row_i += 1
+    summary.cell(row_i, 1, "All APs rows").font = BOLD
+    summary.cell(row_i, 2, len(pool_for_counts))
+    row_i += 1
+    summary.cell(row_i, 1, "  catalog rows")
+    summary.cell(row_i, 2, catalog_n)
+    row_i += 1
+    summary.cell(row_i, 1, "  Visio-only rows")
+    summary.cell(row_i, 2, visio_only_n)
+    row_i += 1
+    summary.cell(
+        row_i,
+        1,
+        "03 All APs includes catalog rows and Visio-only rows. 04 All APs is the catalog action list.",
+    )
+    summary.merge_cells(start_row=row_i, start_column=1, end_row=row_i, end_column=4)
+    row_i += 2
     summary.cell(row_i, 1, "Controller export collection day").font = BOLD
     row_i += 1
     export_status = _clean(result.get("export_collection_status") or "unknown").lower()

@@ -2442,6 +2442,16 @@ def evaluate_soft_match(dnac_name: str, visio_name: str) -> dict | None:
     }
 
 
+def _soft_pair_ip(item: dict, ap: dict) -> bool:
+    """Soft name pair needs the same catalog IP and Visio IP."""
+    catalog_ip = _item_monitor_catalog_ip(item)
+    visio_ip = canonical_visio_ip(
+        clean(ap.get("visio_ip")), clean(ap.get("visio_ip_canon"))
+    )
+    visio_ip = normalize_ip(visio_ip) or normalize_ip(clean(ap.get("visio_ip")))
+    return bool(catalog_ip and visio_ip and catalog_ip == visio_ip)
+
+
 def _assign_soft_hints(
     visio_aps: list[dict],
     unpaired_items: list[dict],
@@ -2449,7 +2459,10 @@ def _assign_soft_hints(
     *,
     vendor_aware: bool = True,
 ) -> dict[int, dict]:
-    """Exclusive Path A soft hints for unpaired DNAC rows."""
+    """Exclusive Path A soft hints for unpaired DNAC rows.
+
+    A name near-miss is not enough. The catalog IP and the Visio IP must match.
+    """
     blocked = set(used_visio)
     free_visio = [ap for ap in visio_aps if ap["visio_key"] not in blocked]
     # Path A requires the same AP#. Looking up that number cannot drop a soft hit.
@@ -2486,6 +2499,8 @@ def _assign_soft_hints(
                 if cand and (info is None or cand["score"] > info["score"]):
                     info = cand
             if not info:
+                continue
+            if not _soft_pair_ip(item, ap):
                 continue
             fit = 0
             if vendor_aware:
@@ -2715,6 +2730,8 @@ def compare_all_with_soft_ports(
         item for item in final_items
         if item["_uid"] not in assigned and item.get("dnac_ap_name")
     ]
+    # Phase 1 always marks same-IP name near-misses as Review [soft name pair].
+    # Phase 2 --soft decides whether step 04 writes those planned rows.
     soft_hints = _assign_soft_hints(
         visio_aps, unpaired_items, used_visio, vendor_aware=vendor_aware
     )
@@ -2923,8 +2940,8 @@ def compare_all_with_soft_ports(
                 action = "Soft near-miss found but nothing to recommend"
         else:
             reason = (
-                "AP not paired — no unused Visio soft Path A hit "
-                "(AP#+site-family+floor OK+(closet-family|related desc)). "
+                "AP not paired — no unused Visio soft name pair "
+                "(same AP IP, plus a name near-miss). "
                 "Hard pair still needs >=4/5."
             )
             action = "Leave unpaired or fix AP naming on Visio / DNAC"
@@ -3620,14 +3637,32 @@ def self_check() -> int:
             "visio_key": B.normalize_name("CPA-COP/2F/CN-R1/AP1-Coal_Control"),
             "visio_port": "Gi1/0/46",
             "visio_switch": "",
+            "visio_ip": "10.251.36.117",
         },
     ]
-    items = [{"_uid": 1, "dnac_ap_name": "CPS-COP/2F/CN-R1/AP1-Coal_Plant", "dnac_port": ""}]
+    items = [
+        {
+            "_uid": 1,
+            "dnac_ap_name": "CPS-COP/2F/CN-R1/AP1-Coal_Plant",
+            "dnac_port": "",
+            "DNAC_ip": "10.251.36.117",
+        }
+    ]
     soft = _assign_soft_hints(visio, items, used_visio=set())
     assert 1 in soft and soft[1]["path"] == "A"
     rec = recommend_ap_for_soft(items[0]["dnac_ap_name"], soft[1]["ap"]["visio_ap_name"])
     assert rec.startswith(REC_AP_PREFIX), rec
-    print("Path A soft assign + AP recommend OK")
+    items_diff_ip = [
+        {
+            "_uid": 1,
+            "dnac_ap_name": "CPS-COP/2F/CN-R1/AP1-Coal_Plant",
+            "dnac_port": "",
+            "DNAC_ip": "10.251.36.118",
+        }
+    ]
+    soft_diff = _assign_soft_hints(visio, items_diff_ip, used_visio=set())
+    assert 1 not in soft_diff
+    print("Path A soft assign + same IP + AP recommend OK")
     return 0
 
 
@@ -3748,6 +3783,7 @@ def main(argv: list[str] | None = None) -> int:
     visio_aps = B.load_visio_rows(visio_path, trust_soft_port_links=trust_soft)
     if trust_soft:
         print("  02a: trusting Soft port links sheet for Visio ports")
+    print("  Soft name pair: Review in step 03 when AP IP matches and the name is a near-miss")
     if vendor_aware and vendor_path and vendor_path.is_file():
         attach_visio_vendors(visio_aps, load_visio_vendor_rows(vendor_path))
     manifest_path = out_path.parent / "source_manifest.json"
@@ -3762,7 +3798,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     final_by_sheet = load_monitor_rows(monitor_path, export_policy=export_policy)
     result = compare_all_with_soft_ports(
-        visio_aps, final_by_sheet, vendor_aware=vendor_aware
+        visio_aps,
+        final_by_sheet,
+        vendor_aware=vendor_aware,
     )
     if manifest_path.is_file():
         try:

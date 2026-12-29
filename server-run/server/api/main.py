@@ -192,7 +192,7 @@ async def run_to_compare(
     ),
     soft: Optional[str] = Form(
         None,
-        description="Leave blank or type true. Soft pairing stays on. Type false only when you want that off.",
+        description="Leave blank or type true. Soft port links stay trusted. Same-IP name near-misses still appear in 03 as Review [soft name pair]. Type false only when you do not want soft port links trusted.",
     ),
     allow_mixed: Optional[str] = Form(
         None,
@@ -283,7 +283,7 @@ async def apply_edits(
     ),
     soft: Optional[str] = Form(
         None,
-        description="Leave blank or type true. Soft apply stays on. Type false only when you want that off. Use the same choice as the compare job.",
+        description="Leave blank or type true. Soft apply stays on and writes the 03 planned soft-name pairs as normal Visio updates. Type false to leave those rows for a person.",
     ),
     allow_mixed: Optional[str] = Form(
         None,

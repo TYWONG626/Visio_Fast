@@ -108,6 +108,7 @@ STORY_REVIEW_MANUAL_PORT = "Review [add port on drawing]"
 STORY_REVIEW_IDENTITY_SPLIT = "Review [same name — IP/MAC split]"
 STORY_REVIEW_SAME_SOURCE_DUP = "Review [same-source duplicate name]"
 STORY_REVIEW_SAME_IP_CROSS = "Review [same IP — another catalog name]"
+STORY_REVIEW_SAME_IP_VISIO_NAME = "Review [same IP — Visio name differs]"
 STORY_REVIEW_STATUS_SPLIT = "Review [status split — up/down contradicts]"
 STORY_REVIEW_SOURCE_IDENTITY = "Review [DNAC/NCE/LLDP identity differs]"
 STORY_REVIEW_LAYOUT = (
@@ -130,6 +131,7 @@ REVIEW_STORY_BUCKETS = frozenset(
         STORY_REVIEW_IDENTITY_SPLIT,
         STORY_REVIEW_SAME_SOURCE_DUP,
         STORY_REVIEW_SAME_IP_CROSS,
+        STORY_REVIEW_SAME_IP_VISIO_NAME,
         STORY_REVIEW_STATUS_SPLIT,
         STORY_REVIEW_SOURCE_IDENTITY,
         STORY_REVIEW_LAYOUT,
@@ -888,11 +890,18 @@ def apply_source_identity_review(rows: list[dict]) -> int:
         if not detail:
             continue
         row.pop("_story_locked", None)
+        shown = _c(row.get("dnac_ap_name")) or "(blank)"
+        nce_name = _c(row.get("NCE_name")) or "(blank)"
+        lldp_name = _c(row.get("LLDP_name")) or "(blank)"
+        visio_name = _c(row.get("visio_ap_name")) or "(blank)"
         _set_story(
             row,
             STORY_REVIEW_SOURCE_IDENTITY,
             (
                 f"{detail}. Same catalog row is kept for review. "
+                f"Catalog name shown is {shown}. NCE name is {nce_name}. "
+                f"LLDP name is {lldp_name}. Visio name is {visio_name}. "
+                "Pairing used the LLDP name when that name matches Visio. "
                 "Do not modify Visio until DNAC, NCE, and LLDP agree on MAC, IP, and name."
             ),
         )
@@ -900,6 +909,94 @@ def apply_source_identity_review(rows: list[dict]) -> int:
         row["recommend_visio_ap_name"] = ""
         row["recommend_visio_port"] = ""
         row["visio_fix_ready"] = "no"
+        changed += 1
+    return changed
+
+
+def _catalog_names_for_visio(row: dict) -> list[str]:
+    names: list[str] = []
+    for key in ("dnac_ap_name", "DNAC_name", "NCE_name", "LLDP_name"):
+        name = _c(row.get(key))
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def _names_agree_any(left_names: list[str], right_names: list[str]) -> bool:
+    for left in left_names:
+        for right in right_names:
+            if left and right and _source_names_agree(left, right):
+                return True
+    return False
+
+
+def apply_same_ip_visio_name_review(rows: list[dict], visio_only: list[dict]) -> int:
+    """Same IP is not a pair key. If names differ, keep both rows and block writes.
+
+    Pairing still uses the AP name. When an unpaired catalog IP is already on a
+    Visio-only shape and the names do not agree after normalisation, 03 marks
+    Review and does not add a second AP or rewrite the IP.
+    """
+    visio_by_ip: dict[str, list[dict]] = defaultdict(list)
+    for vis in visio_only or []:
+        ip = normalize_ip(_c(vis.get("visio_ip")))
+        if ip:
+            visio_by_ip[ip].append(vis)
+    changed = 0
+    for row in rows or []:
+        if _yes(row.get("paired")) or _c(row.get("visio_ap_name")):
+            continue
+        if _c(row.get("source_identity_mismatch")):
+            continue
+        bucket = _c(row.get("story_bucket") or row.get("bucket"))
+        if bucket.startswith("Review [DNAC/NCE/LLDP identity differs"):
+            continue
+        if bucket.startswith("Migration") or bucket.startswith("Potential migration"):
+            continue
+        ip = normalize_ip(_c(row.get("trusted_ip") or row.get("ip")))
+        if not ip:
+            continue
+        hits = visio_by_ip.get(ip) or []
+        if not hits:
+            continue
+        vis_names = [_c(vis.get("visio_ap_name")) for vis in hits if _c(vis.get("visio_ap_name"))]
+        if not vis_names:
+            continue
+        if _names_agree_any(_catalog_names_for_visio(row), vis_names):
+            continue
+        vis_label = "; ".join(vis_names)
+        cat_name = _c(row.get("dnac_ap_name")) or "this catalog AP"
+        detail = (
+            f"Catalog IP {ip} is already on Visio as {vis_label}. "
+            f"The catalog name {cat_name} does not match that Visio name. "
+            "Pairing uses the AP name. Same IP does not join the rows, "
+            "does not rewrite the IP, and does not add a second AP. "
+            "Check the drawing name by hand."
+        )
+        row.pop("_story_locked", None)
+        _set_story(row, STORY_REVIEW_SAME_IP_VISIO_NAME, detail)
+        row["bucket"] = STORY_REVIEW_SAME_IP_VISIO_NAME
+        row["recommend_visio_ap_name"] = ""
+        row["recommend_visio_port"] = ""
+        row["visio_fix_ready"] = "no"
+        row["same_ip_visio_name"] = vis_label
+        for vis in hits:
+            vis_name = _c(vis.get("visio_ap_name"))
+            if vis_name and vis_name not in vis_names:
+                continue
+            vis.pop("_story_locked", None)
+            _set_story(
+                vis,
+                STORY_REVIEW_SAME_IP_VISIO_NAME,
+                (
+                    f"Visio IP {ip} is already on catalog {cat_name}. "
+                    f"The drawing name {vis_name or vis_label} does not match that catalog name. "
+                    "Do not treat this as a retired Visio-only AP, and do not add a second AP."
+                ),
+            )
+            vis["bucket"] = STORY_REVIEW_SAME_IP_VISIO_NAME
+            vis["visio_fix_ready"] = "no"
+            vis["same_ip_visio_name"] = cat_name
         changed += 1
     return changed
 
@@ -1626,8 +1723,9 @@ def _fallback_story(row: dict, rows: list[dict] | None = None) -> None:
             STORY_SOFT_NAME_PAIR,
             (
                 f"Soft name pair (Path {path}): catalog {_c(row.get('dnac_ap_name'))!r} "
-                f"↔ suggested Visio name {vis!r}. Not hard-paired — confirm on the drawing "
-                "before edit."
+                f"↔ suggested Visio name {vis!r}. The AP IP matches. "
+                "Phase 1 plans the Visio text change. "
+                "Phase 2 writes it when soft is true."
             ),
         )
         return
@@ -2254,6 +2352,7 @@ def apply_story(result: dict) -> dict:
     _finalize_migration_pairs(rows)
     _note_enable_lldp_with_migration(rows)
     apply_source_identity_review(rows)
+    apply_same_ip_visio_name_review(rows, visio_only)
     for row in visio_only:
         if not row.get("story_bucket"):
             _set_story(row, STORY_VISIO_ONLY, _c(row.get("human_action")) or "On Visio, not in catalog.")
@@ -2319,6 +2418,7 @@ def add_story_sheets(wb: Workbook, result: dict) -> None:
         "Review weak link": STORY_REVIEW_WEAK_GLUE,
         "Review status split": STORY_REVIEW_STATUS_SPLIT,
         "Review source identity": STORY_REVIEW_SOURCE_IDENTITY,
+        "Review same IP Visio name": STORY_REVIEW_SAME_IP_VISIO_NAME,
         "Aligned": STORY_ALIGNED,
         "Pending Visio edit": STORY_PENDING_VISIO,
     }

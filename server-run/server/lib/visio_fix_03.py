@@ -98,6 +98,115 @@ def _row_key(row: dict) -> tuple[str, str, str, str]:
     )
 
 
+def _is_soft_name_pair(row: dict) -> bool:
+    """True for an unpaired catalog row with a soft Path A Visio name hint."""
+    if row.get("paired"):
+        return False
+    hint = row.get("soft_hint")
+    if hint is True or _yes(hint):
+        return True
+    story = _c(row.get("story_bucket") or row.get("bucket")).casefold()
+    return "soft name pair" in story
+
+
+def _plan_soft_name_pair_fix(row: dict, M: Any) -> bool:
+    """Plan the Visio text a phase-2 --soft write would apply.
+
+    03 marks the row ready and names the catalog target. Step 04 writes that
+    text only when --soft is on. Identity Review and a missing Visio shape
+    stay blocked.
+    """
+    if not _is_soft_name_pair(row):
+        return False
+
+    row["visio_problem_types"] = ""
+    row["visio_fix_ready"] = "no"
+    row["visio_fix_ap_name"] = ""
+    row["visio_fix_ip"] = ""
+    row["visio_fix_port"] = ""
+
+    visio = display_name(
+        _c(row.get("visio_ap_name") or row.get("nearest_visio_ap_name"))
+    )
+    dnac = display_name(_c(row.get("dnac_ap_name")))
+    rec_ap = _c(row.get("recommend_visio_ap_name"))
+    rec_port = _c(row.get("recommend_visio_port"))
+    port_status = _c(row.get("port_status"))
+    dnac_port = _c(row.get("dnac_port"))
+    trusted_ip = _c(row.get("trusted_ip"))
+    trusted_norm = normalize_ip(trusted_ip)
+    visio_ip = _c(row.get("visio_ip"))
+    visio_ip_canon = canonical_visio_ip(visio_ip, _c(row.get("visio_ip_canon")))
+    ip_read = _c(row.get("visio_ip_read"))
+
+    blocks: list[str] = []
+    if _c(row.get("source_conflict")):
+        blocks.append("source uplink conflict — no auto Visio write")
+    if _c(row.get("mac_conflict")):
+        blocks.append("MAC conflict — no auto Visio write")
+    identity_mismatch = _c(row.get("source_identity_mismatch"))
+    if not identity_mismatch:
+        try:
+            from story_03 import source_identity_mismatch
+
+            identity_mismatch = source_identity_mismatch(row)
+            row["source_identity_mismatch"] = identity_mismatch
+        except ImportError:
+            identity_mismatch = ""
+    if identity_mismatch:
+        blocks.append("DNAC/NCE/LLDP identity differs — no auto Visio write")
+    if not visio:
+        blocks.append("soft name pair has no suggested Visio name")
+    if not _c(row.get("visio_source_file") or row.get("source_file")):
+        blocks.append("soft name pair has no Visio drawing")
+
+    problems: set[str] = set()
+    notes: list[str] = [
+        "Soft name pair planned. Phase 2 soft=true writes the recommended Visio text. "
+        "Phase 2 soft=false leaves this row for a person."
+    ]
+    if dnac and visio and normalize_name(dnac) != normalize_name(visio):
+        problems.add(FIX_AP_NAME)
+        row["visio_fix_ap_name"] = M.extract_recommended_ap(rec_ap) or dnac
+        notes.append(
+            f"Update Visio AP name to match catalog: {row['visio_fix_ap_name']}"
+        )
+    if (
+        trusted_norm
+        and visio_ip_canon
+        and visio_ip_canon != trusted_norm
+        and (ip_read == "exact" or not ip_read)
+    ):
+        problems.add(FIX_AP_IP)
+        row["visio_fix_ip"] = trusted_ip
+        notes.append(f"Update Visio IP to match catalog: {trusted_ip}")
+    elif trusted_norm and not visio_ip:
+        problems.add(FIX_AP_IP)
+        row["visio_fix_ip"] = trusted_ip
+        notes.append(f"Write catalog IP on Visio: {trusted_ip}")
+    if (
+        port_status == "differ"
+        and M.is_valid_dnac_port(dnac_port)
+        and rec_port.startswith(getattr(M, "REC_PORT_UPDATE_PREFIX", "Update Visio port to: "))
+    ):
+        problems.add(FIX_AP_PORT)
+        prefix = getattr(M, "REC_PORT_UPDATE_PREFIX", "Update Visio port to: ")
+        port_val = rec_port.replace(prefix, "", 1).strip()
+        row["visio_fix_port"] = port_val or dnac_port
+        notes.append(f"Update Visio port to: {row['visio_fix_port']}")
+
+    if problems:
+        row["visio_problem_types"] = _problem_list(problems)
+    ready = bool(problems) and not blocks
+    row["visio_fix_ready"] = "yes" if ready else "no"
+    if ready:
+        row["visio_fix_note"] = "; ".join(notes)
+    else:
+        parts = blocks + (notes if problems else ["soft name pair has no Visio text to write"])
+        row["visio_fix_note"] = "; ".join(parts)
+    return True
+
+
 def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
     """Set visio_problem_types, visio_fix_* targets, visio_fix_ready on one row."""
     if M is None:
@@ -111,6 +220,8 @@ def classify_visio_fix_row(row: dict, *, M: Any | None = None) -> None:
     row.setdefault("visio_fix_note", "")
 
     if not row.get("paired"):
+        if _plan_soft_name_pair_fix(row, M):
+            return
         row["visio_fix_note"] = "not paired to Visio"
         return
 
@@ -490,11 +601,20 @@ def apply_visio_fix_plan(result: dict) -> dict:
     for row in pool:
         classify_visio_fix_row(row, M=M)
     promote_visio_fix_story_buckets(pool)
-    from story_03 import _append_missing_icon_review, apply_source_identity_review
+    from story_03 import (
+        STORY_REVIEW_SAME_IP_VISIO_NAME,
+        _append_missing_icon_review,
+        apply_same_ip_visio_name_review,
+        apply_source_identity_review,
+    )
 
+    visio_only = list(result.get("visio_only_worklist") or [])
     apply_source_identity_review(pool)
-    for row in pool:
+    apply_same_ip_visio_name_review(pool, visio_only)
+    for row in pool + visio_only:
         if _c(row.get("source_identity_mismatch")):
+            row["visio_fix_ready"] = "no"
+        if _c(row.get("story_bucket") or row.get("bucket")) == STORY_REVIEW_SAME_IP_VISIO_NAME:
             row["visio_fix_ready"] = "no"
         _append_missing_icon_review(row)
     ready = [r for r in pool if _yes(r.get("visio_fix_ready"))]
@@ -837,7 +957,9 @@ def filter_buckets_by_03(
     skipped.extend(list(out.get("skip") or []))
     for row in blocked:
         copy = dict(row)
-        copy["skip_reason"] = copy.get("skip_reason") or "03 gate — visio_fix_ready or category mismatch"
+        gate = "03 gate — visio_fix_ready or category mismatch"
+        prev = _c(copy.get("skip_reason"))
+        copy["skip_reason"] = f"{prev}; {gate}" if prev else gate
         skipped.append(copy)
     out["skipped"] = skipped
     out["skip"] = []

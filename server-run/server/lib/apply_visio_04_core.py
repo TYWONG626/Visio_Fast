@@ -362,6 +362,7 @@ def write_actions_workbook_simple(
     ws["B10"].fill = FILL_DIFF
     ws["A11"] = "All APs (good + modified + not modified)"
     ws["B11"] = len(pool)
+    ws["C11"] = "Catalog action list. 03 All APs also includes Visio-only rows."
 
     split = _03_ready_split(meta.get("compare_xlsx"))
     ws["A12"] = "03 Pending to modify in Visio"
@@ -482,7 +483,8 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Also apply soft Path A near-miss renames/ports. "
-            "Those edits are tagged for Review auto-updated in step 05."
+            "Phase 2 soft=true writes the 03 planned Visio text. "
+            "Phase 2 soft=false leaves those rows for a person."
         ),
     )
     pre.add_argument(
@@ -697,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("  AP path standardize: OFF (faster; prior step-04 style)")
     if _SOFT:
-        print("  Soft Path A apply: ON (--soft); step 05 → Review auto-updated")
+        print("  Soft Path A apply: ON (--soft); step 04 writes the 03 planned Visio text")
     else:
         print("  Soft Path A apply: OFF (review-only; pass --soft to write)")
     if _FILE_FILTER:
