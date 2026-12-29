@@ -28,7 +28,7 @@ Step 03 compares the catalog with the uploaded drawings. Step 05 compares that s
 
 Put the files in `server-run\client\inputs`. Run `server-run\client\prepare_inputs.py` before the upload. The steps are in Process, Client PC. Upload the three files the script prints under `Using`. The docs page does not convert LLDP JSON.
 
-Convert `.vsd` to `.vsdx` before you zip the drawings. Keep one current drawing in each site folder. Mark an older file with `(old)`.
+Convert `.vsd` to `.vsdx` before you zip the drawings. Make the Visio zip neat before upload. Keep one current drawing in each site folder. Mark or remove `old`, `copy`, `version 1`, and other older files. Keep the site folder names tidy. Mark an older file with `(old)`.
 
 ## Output
 
@@ -50,7 +50,7 @@ The 05 workbook has five sheets:
 |-------|---------|
 | Summary | Counts, and a note when export days differ |
 | Needs a person | Work list. Person action is the short job. Why states the reason. A withheld Visio IP asks you to check the IP on the drawing |
-| Visio updated | A pending or soft-name write that stayed |
+| Visio updated | A pending or soft-name write that stayed. The Visio before and after text differ |
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
 
@@ -113,11 +113,17 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Drawing method not seen in the current site set | A new site, or a page drawn in a way the current campuses do not use, can mismatch. The AP can stay unpaired, or the IP or port can be taken from another AP. A 02a page-review line withholds those thin IPs, and 03 keeps them blank for a hand check |
 | IP and port far from the AP name, or joined only by a long arrow | The compare can attach the wrong IP or port |
 | Hard pair | At least 4 of the 5 name parts must match: site, floor, closet, AP number, and description |
-| Site alias | ST1 and SWS only |
-| Source identity | If DNAC, NCE, and LLDP on one catalog row disagree on MAC, IP, or AP name, step 03 marks `Review [DNAC/NCE/LLDP identity differs]`. Case and separator differences stay accepted. Step 04 and step 05 do not modify those drawings |
+| Same IP, different name | A shared IP alone does not join a catalog AP to a Visio shape. If site, floor, closet, and AP number match and only the description differs, 03 can hard-pair the rows. The IP already matches, so 04 rewrites the Visio name when that row is ready. If the names are too different to pair, and that catalog IP is already on a Visio-only shape, 03 marks `Review [same IP — Visio name differs]`. The matching Visio or catalog name is in `same_ip_visio_name`. Step 04 and step 05 do not add a second AP and do not rename that shape from the IP |
+| Site alias | ST1 and SWS only. This is the old migration site name. Some people still use the other site name. It is this one historical case |
+| Soft pairing | Step 03 joins a catalog AP to a Visio AP when the AP IP is the same and the name is a near-miss, such as CPS-COP against CPA-COP. The 03 row stays `Review [soft name pair]` so a person can review it after phase 1. `visio_fix_ready=yes`, and 03 names the recommended Visio text. Phase 2 `soft=true` writes that text as a normal Visio update. Phase 2 `soft=false` leaves the drawing unchanged, and step 05 puts the row on Needs a person |
+| Source identity | If DNAC, NCE, and LLDP on one catalog row disagree on MAC, IP, or AP name, step 03 marks `Review [DNAC/NCE/LLDP identity differs]`. All APs still shows the NCE name, the LLDP name, and the Visio name. Pairing used the LLDP name when that name matches Visio. Case and separator differences stay accepted. Step 04 and step 05 do not modify those drawings |
+| LLDP day | Pairing and identity Review follow the names LLDP currently holds. If LLDP is older than DNAC and NCE, a later LLDP export can move a row from identity Review to a name edit, or from a pair to two unpaired rows |
 | Modify counts | 03 Pending, 03 visio_fix_ready, 04 Modified, and 05 Visio updated are different counts. The 03, 04, and 05 Summaries print the split. A Pending row whose Visio port link is weak stays Pending, `visio_fix_ready=no`, and 05 asks a person to change the Visio name by hand |
 | Phase 2 | Writes only the fields you select, from the 03 result |
 | Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
+| Full 04 drawing apply | The latest numbering check reran 03 and 05, and ran 04 with `--no-apply`. It did not rerun a full 04 drawing apply after the identity and numbering changes |
+| Company network and 24-hour wait | Company Wi-Fi or firewall access, and the live 24-hour keep wait, are still outside the completed checks |
+| Server folder | A server started from an older folder, such as `23_12__0145`, will not run this local code |
 
 When a site folder still has more than one unmarked drawing, the 03 IP or port is not on the current page, or the drawing method is new for this site set, review that site. Mark or remove the older files when you can. Apply still writes the ready rows on the drawings that were read. A page-review IP stays blank until a person checks the drawing.
 
@@ -157,7 +163,7 @@ Save `job_id` from the 202 body. Poll until `status` is `done`, then download.
 | `dnac` | Yes | DNAC CSV or Excel |
 | `nce` | Yes | NCE CSV or Excel |
 | `lldp` | Yes | LLDP neighbors Excel |
-| `soft` | No | Blank or `true`: soft pairing on. `false`: off |
+| `soft` | No | Blank or `true`: trust soft port links. Same-IP name near-misses still appear in 03 as `Review [soft name pair]`. `false`: do not trust soft port links |
 | `allow_mixed` | No | Blank or `true`: mixed export days allowed. `false`: the three exports must share one day |
 | `keep_for` | No | Whole number. Blank keeps the files until DELETE |
 | `keep_unit` | When `keep_for` is set | `days` or `hours` |
@@ -190,7 +196,7 @@ python call_api.py --address http://<pc-name>:8000/route --key YOUR_KEY
 | `categories` | No | Blank or `all`, or a comma list of `ap_name`, `ap_ip`, `ap_port`, `path_separators` |
 | `site` | No | Repeat to keep only those site folders |
 | `exclude` | No | Repeat to skip those site folders |
-| `soft` | No | Same meaning as phase 1 |
+| `soft` | No | Blank or `true`: write the 03 planned soft-name pairs as normal Visio updates. `false`: leave those rows unchanged for a person |
 | `keep_for`, `keep_unit` | No | Same rule as phase 1 |
 
 ```powershell
