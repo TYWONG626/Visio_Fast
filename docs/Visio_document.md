@@ -36,7 +36,7 @@ Phase 1 download, drawings unchanged:
 
 | File | Use |
 |------|-----|
-| `01_AP_Source_Catalog.xlsx` | One catalog row per AP from DNAC, NCE, and LLDP |
+| `01_AP_Source_Catalog.xlsx` | Catalog rows from DNAC, NCE, and LLDP. The same AP name can stay as two rows when IP or MAC differ |
 | `02a_Visio_Inventory.xlsx` | Name, port, and IP read from the drawings |
 | `02b_Visio_AP_Vendor.xlsx` | Cisco or Huawei from the drawing legend |
 | `03_Catalog_vs_Visio_Compare.xlsx` | Catalog paired to Visio. Review this before phase 2 |
@@ -49,8 +49,8 @@ The 05 workbook has five sheets:
 | Sheet | Meaning |
 |-------|---------|
 | Summary | Counts, and a note when export days differ |
-| Needs a person | Work list. Person action is the short job. Why states the reason. A withheld Visio IP asks you to check the IP on the drawing |
-| Visio updated | A pending or soft-name write that stayed. The Visio before and after text differ |
+| Needs a person | Work list. Person action is the short job. Why states the reason. If step 04 already changed the Visio text, Why says that first. A withheld Visio IP asks you to check the IP on the drawing |
+| Visio updated | A pending or soft-name write that stayed. The Visio before and after text differ. A Migration or Unreachable write stays on Needs a person |
 | Already matched | Aligned with Visio. Name, IP, and port already agree |
 | All APs | Every catalog AP and every Visio AP, once |
 
@@ -115,13 +115,15 @@ Collect DNAC, NCE, and LLDP on the same day when you can.
 | Hard pair | At least 4 of the 5 name parts must match: site, floor, closet, AP number, and description |
 | Same IP, different name | A shared IP alone does not join a catalog AP to a Visio shape. If site, floor, closet, and AP number match and only the description differs, 03 can hard-pair the rows. The IP already matches, so 04 rewrites the Visio name when that row is ready. If the names are too different to pair, and that catalog IP is already on a Visio-only shape, 03 marks `Review [same IP — Visio name differs]`. The matching Visio or catalog name is in `same_ip_visio_name`. Step 04 and step 05 do not add a second AP and do not rename that shape from the IP |
 | Site alias | ST1 and SWS only. This is the old migration site name. Some people still use the other site name. It is this one historical case |
-| Soft pairing | Step 03 joins a catalog AP to a Visio AP when the AP IP is the same and the name is a near-miss, such as CPS-COP against CPA-COP. The 03 row stays `Review [soft name pair]` so a person can review it after phase 1. `visio_fix_ready=yes`, and 03 names the recommended Visio text. Phase 2 `soft=true` writes that text as a normal Visio update. Phase 2 `soft=false` leaves the drawing unchanged, and step 05 puts the row on Needs a person |
+| Soft pairing | Step 03 joins a catalog AP to a Visio AP when the AP IP is the same and the name is a near-miss, such as CPS-COP against CPA-COP. The 03 row stays `Review [soft name pair]` so a person can review it after phase 1. `visio_fix_ready=yes`, and 03 names the recommended Visio text. Phase 1 `soft` trusts soft port links. Phase 2 `soft=true` writes the planned text as a normal Visio update. Phase 2 `soft=false` leaves the drawing unchanged, and step 05 puts the row on Needs a person |
+| Shared Visio IP | If two Visio shapes show the same IP, 03 writes the other AP name in `same_ip_visio_name`. Pairing still uses the AP name. A planned Pending IP write can still run |
+| Enable LLDP | The person job is to poll LLDP. If the AP is not on Visio, do not add it until the port is known. If the AP name is already paired and the Visio IP is firm, step 04 can still write the catalog IP. The row stays on Needs a person. Why names any leftover Visio name, IP, or port |
 | Source identity | If DNAC, NCE, and LLDP on one catalog row disagree on MAC, IP, or AP name, step 03 marks `Review [DNAC/NCE/LLDP identity differs]`. All APs still shows the NCE name, the LLDP name, and the Visio name. Pairing used the LLDP name when that name matches Visio. Case and separator differences stay accepted. Step 04 and step 05 do not modify those drawings |
 | LLDP day | Pairing and identity Review follow the names LLDP currently holds. If LLDP is older than DNAC and NCE, a later LLDP export can move a row from identity Review to a name edit, or from a pair to two unpaired rows |
 | Modify counts | 03 Pending, 03 visio_fix_ready, 04 Modified, and 05 Visio updated are different counts. The 03, 04, and 05 Summaries print the split. A Pending row whose Visio port link is weak stays Pending, `visio_fix_ready=no`, and 05 asks a person to change the Visio name by hand |
 | Phase 2 | Writes only the fields you select, from the 03 result |
 | Step 05 finished | The report describes the post-edit result. It does not prove that a messy folder or a new drawing method was read correctly |
-| Full 04 drawing apply | The latest numbering check reran 03 and 05, and ran 04 with `--no-apply`. It did not rerun a full 04 drawing apply after the identity and numbering changes |
+| Full 04 drawing apply | Step 04 writes the ready name, IP, and port text on a full drawing apply. Step 05 then compares the catalog with the Visio text after that write |
 | Company network and 24-hour wait | Company Wi-Fi or firewall access, and the live 24-hour keep wait, are still outside the completed checks |
 | Server folder | A server started from an older folder, such as `23_12__0145`, will not run this local code |
 
@@ -163,7 +165,7 @@ Save `job_id` from the 202 body. Poll until `status` is `done`, then download.
 | `dnac` | Yes | DNAC CSV or Excel |
 | `nce` | Yes | NCE CSV or Excel |
 | `lldp` | Yes | LLDP neighbors Excel |
-| `soft` | No | Blank or `true`: trust soft port links. Same-IP name near-misses still appear in 03 as `Review [soft name pair]`. `false`: do not trust soft port links |
+| `soft` | No | Blank or `true`: trust soft port links. Same-IP name near-misses still appear in 03 as `Review [soft name pair]`. `false`: do not trust soft port links. Phase 2 `soft` decides whether those planned rows are written |
 | `allow_mixed` | No | Blank or `true`: mixed export days allowed. `false`: the three exports must share one day |
 | `keep_for` | No | Whole number. Blank keeps the files until DELETE |
 | `keep_unit` | When `keep_for` is set | `days` or `hours` |
