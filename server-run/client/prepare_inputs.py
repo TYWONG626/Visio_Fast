@@ -8,8 +8,8 @@ Put the downloads in ``inputs/`` (or ``inputs/inbox/``):
 - LLDP: ``lldp-job-217.json``
 
 DNAC is only renamed and dated. LLDP JSON is converted with
-``Server/data/LLDP/LLDP_JSON_to_Excel.py``. NCE is glued to that LLDP Excel
-with ``Server/data/NCE/merge_nce_ap_with_lldp.py``.
+``data/LLDP/LLDP_JSON_to_Excel.py`` in this client folder. NCE is glued to
+that LLDP Excel with ``data/NCE/merge_nce_ap_with_lldp.py``.
 
 Dated copies go to ``inputs/by_date/YYYY-MM-DD/DNAC|NCE|LLDP/``. One file per
 source per day; a second run the same day replaces that day's file. If a later
@@ -32,10 +32,38 @@ from datetime import date, datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SERVER = HERE.parent / "Server"
-LLDP_PY = SERVER / "data" / "LLDP" / "LLDP_JSON_to_Excel.py"
-NCE_PY = SERVER / "data" / "NCE" / "merge_nce_ap_with_lldp.py"
-API_LIB = SERVER / "lib"
+
+
+def _first_existing(paths: list[Path]) -> Path:
+    for path in paths:
+        if path.exists():
+            return path
+    return paths[0]
+
+
+# This client folder carries its own helpers, so a client-only PC can prepare files.
+# An older full tree can still use the sibling server folder.
+API_LIB = _first_existing(
+    [
+        HERE / "lib",
+        HERE.parent / "Server" / "lib",
+        HERE.parent / "server" / "lib",
+    ]
+)
+LLDP_PY = _first_existing(
+    [
+        HERE / "data" / "LLDP" / "LLDP_JSON_to_Excel.py",
+        HERE.parent / "Server" / "data" / "LLDP" / "LLDP_JSON_to_Excel.py",
+        HERE.parent / "server" / "data" / "LLDP" / "LLDP_JSON_to_Excel.py",
+    ]
+)
+NCE_PY = _first_existing(
+    [
+        HERE / "data" / "NCE" / "merge_nce_ap_with_lldp.py",
+        HERE.parent / "Server" / "data" / "NCE" / "merge_nce_ap_with_lldp.py",
+        HERE.parent / "server" / "data" / "NCE" / "merge_nce_ap_with_lldp.py",
+    ]
+)
 
 SKIP_DIR_NAMES = {"by_date", "ready", "__pycache__"}
 
@@ -288,6 +316,19 @@ def _merge_nce(nce_src: Path, lldp_xlsx: Path, day: date, folder: Path) -> Path:
 
 
 def _ensure_api_lib() -> None:
+    needed = (
+        API_LIB / "source_manifest.py",
+        API_LIB / "resolve_by_date_inputs.py",
+        LLDP_PY,
+        NCE_PY,
+    )
+    missing = [str(path) for path in needed if not path.is_file()]
+    if missing:
+        raise SystemExit(
+            "This client folder is missing the prepare helpers:\n  "
+            + "\n  ".join(missing)
+            + "\nCopy the whole client folder, including lib and data."
+        )
     if str(API_LIB) not in sys.path:
         sys.path.insert(0, str(API_LIB))
 

@@ -1,3 +1,5 @@
+This client folder can prepare the controller files by itself. Copy this whole folder to the client PC, including lib and data.
+
 Put your own files in inputs. They are not included in this download.
 
   visio.zip
@@ -7,9 +9,10 @@ Put your own files in inputs. They are not included in this download.
 
 Open PowerShell in this folder and run:
 
+  pip install openpyxl
   python prepare_inputs.py
 
-Dated copies are written to inputs\by_date. One folder per collection day, with DNAC, NCE, and LLDP inside it. prepare_inputs.py converts an LLDP JSON with the scripts in ..\server\data.
+Dated copies are written to inputs\by_date. One folder per collection day, with DNAC, NCE, and LLDP inside it. prepare_inputs.py converts an LLDP JSON with the scripts in this folder's data folder. Switch names come from data\LLDP\switch_ip_names.json, and from a DNAC or NCE switch export if you put one in inputs.
 
 The docs page can upload the four files without call_api.py. To use the script, the server must already be running. YOUR_KEY is the API_KEY from the window that started the server. The key is not stored in call_api.py.
 
